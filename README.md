@@ -48,8 +48,45 @@ const { wav, samples, sr } = synthKuda("だいじょうぶ、きっと、うま�
 
 入力テキストはひらがな・カタカナ・ローマ字（Romaji）を受け付けます。`'` でアクセント核、`/` で句境界、読点 `、` で小休止を指定できます。
 
+### Rust（`rust` ブランチ — ゼロ依存クレート & CLI）
+
+外部クレート依存 0 の純 Rust 実装（[`src/lib.rs`](./src/lib.rs) / [`src/main.rs`](./src/main.rs)）です。`kuda.mjs` と同一の 4 分岐物理声道モデルを保ちつつ、以下の最適化を組み込んでいます。
+
+- 声道配列の 32 バイト境界スタック固定長化（`[f32; 32]` / `[f32; 24]`）＋ 主声道 2 ポート散乱の一括 SIMD 化（3 分岐点 `PIR_J=4` / `VEL_J=14` / `SIN_J=15` のみ 3 ポート接合で上書き）
+- 反射係数 `k[j]` の 200 Hz フレーム事前計算（44.1 kHz ループ内の除算をゼロ化）
+- 不変な `exp` のホイスト、声門周期ラップ時のみの `aTa1`/`aTa2` 再計算、および `sin`/`cos`/`tanh`/`pow` の軽量多項式・有理式近似
+- 2 次オールパスの係数対称性（`b2 = 1`, `a1 = b1`, `a2 = b0`）による乗算削減 ＋ L1 ブロック処理
+- x86_64 での FTZ/DAZ ガードによる無音減衰時の `f32` デノーマル失速回避
+
+```bash
+# ビルド & CLI 実行（kuda.mjs と同一オプション）
+RUSTFLAGS="-C target-cpu=native" cargo build --release
+./target/release/tokiko -o out.wav "わたし、にほんご、ちょっとしゃべれます"
+./target/release/tokiko --preset genki -o genki.wav "しじゅほ'ーしょー、げ'っと/す'っぞ！"
+
+# ベンチマーク & テスト
+RUSTFLAGS="-C target-cpu=native" cargo run --release --example bench
+cargo test --release
+```
+
+他の Rust プロジェクトからライブラリとして直接組み込む例：
+
+```rust
+use tokiko::{synth_kuda, KudaOptions, KudaPreset};
+
+let opts = KudaOptions {
+    preset: KudaPreset::Kawaii,
+    sr_out: 24000,
+    seed: 2024,
+    ..KudaOptions::default()
+};
+let out = synth_kuda("だいじょうぶ、きっと、うまく、いくよ", &opts);
+// out.samples: Vec<f32>, out.wav: Vec<u8>
+```
+
 人間向けの物理背景・コード対応表・参考文献は [README4HUMAN.md](./README4HUMAN.md) にまとめています。
 
 ## ライセンス
 
 [MIT License](./LICENSE)
+

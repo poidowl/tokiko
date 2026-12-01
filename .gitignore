@@ -2,3 +2,4 @@
 *.wav
 out/
 node_modules/
+/target
