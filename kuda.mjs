@@ -210,7 +210,7 @@ const clear = {
 };
 export const KUDA_PRESETS = {
   kawaii, clear,
-  "clear-kawaii": { ...clear, hz: 308, smile: 0.64, scoop: 3.1, rd_tail: 2.65, onsetSoftness: 0.55 },
+  "clear-kawaii": { ...clear, bouncyPhrasing: true, pau_s: 0.34, smile: 0.64, scoop: 3.1, rd_tail: 2.65, onsetSoftness: 0.55 },
   amae:   { hz: 286.0, smile: 0.48, rd_base: 1.54, rd_tail: 2.28, scoop: 1.68, asp: 0.050, aspMid: 0.195, rate: 1.08 },
   genki:  { hz: 306.0, smile: 0.60, rd_base: 1.38, rd_tail: 2.06, scoop: 1.35, asp: 0.044, aspMid: 0.182, rate: 0.95 },
 };
@@ -704,6 +704,10 @@ function buildScore(text, opts = {}) {
     if (isUttEnd) vd *= 1.48;
     else if (isPhraseEnd && pLen >= 2) vd *= 1.28;
     else if (isPhraseEnd && pLen === 1) vd *= 2.05;
+
+    if (opts.bouncyPhrasing && !flatTiming && pLen >= 2) {
+      vd *= isPhraseEnd ? 1.45 : (isPhraseStart ? 1.30 : 0.76);
+    }
 
     // True Japanese devoicing: only before voiceless obstruent or geminate+voiceless (NOT すっぞ!)
     const nextVL = nxt && (
@@ -1245,7 +1249,12 @@ function buildScore(text, opts = {}) {
       mu2 = mu1; mu1 = muNew;
       const microVib = 0.40 * Math.sin(2 * Math.PI * 5.6 * sec + 0.4) + mu1;
       const scLift = scoop * scoopSm[t];
-      microSt[t] = cf0 + microVib + scLift;
+      let onsetLift = 0;
+      if (opts.bouncyPhrasing && !flatHz && !uta_hz?.length && ev?.isPhraseStart && vNow) {
+        const phase = Math.min(1, Math.max(0, (sec - ev.cEnd) / (ev.e - ev.cEnd)));
+        onsetLift = 4.5 * Math.sin(Math.PI * phase);
+      }
+      microSt[t] = cf0 + microVib + scLift + onsetLift;
     }
     const smMicro = smooth1(microSt, 6);
     for (let t = 0; t < n; t++) f0_fr[t] *= Math.pow(2.0, smMicro[t] / 12.0);
