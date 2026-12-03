@@ -222,7 +222,7 @@ export const KUDA_PRESETS = {
   felt,
   alto,
   legato: { ...alto, stringAttackMs: 48 },
-  morbido: { ...alto, voiceAttackMs: 85, smoothNasal: true },
+  morbido: { ...alto, voiceAttackMs: 85, smoothNasal: true, softenStops: true },
   velvet: { ...forte, stringCutoffHz: 1000, tuneDampedString: true },
   mellow: { ...forte, pharynxScale: 1.55 },
   dolce: { ...forte, pharynxScale: 1.55, mouthScale: 1.55 },
@@ -642,6 +642,10 @@ function effPlace(c, v, pal) {
   return pl;
 }
 
+function isToOrKi(ev) {
+  return (ev.c === "t" && ev.v === "o") || (ev.c === "k" && ev.v === "i");
+}
+
 function buildScore(text, opts = {}) {
   const {
     rate = 1.0,
@@ -994,7 +998,7 @@ function buildScore(text, opts = {}) {
             if (isVL && rel < vlStart) glotFric_tr[t] = 0.38 * bEnv;
           } else {
             const bAmp = isVL ? (pl === "alv" ? 0.96 : (clearArtic ? 0.82 : 0.70)) : (pl === "alv" ? 0.86 : (clearArtic ? 0.74 : 0.56));
-            burst_tr[t] = bAmp * bEnv;
+            burst_tr[t] = bAmp * bEnv * (opts.softenStops && isToOrKi(ev) ? 0.50 : 1);
           }
           fricJ_tr[t] = CONS_LOC[pl].inj;
         }
@@ -1725,18 +1729,24 @@ export function synthKuda(text, opts = {}) {
     }
   }
 
-  if (merged.smoothNasal) {
+  if (merged.smoothNasal || merged.softenStops) {
     for (const ev of sc.events) {
-      if (ev.c !== "n" || (ev.v !== "o" && ev.v !== "e")) continue;
+      const nasal = merged.smoothNasal && ev.c === "n" && (ev.v === "o" || ev.v === "e");
+      const stop = merged.softenStops && isToOrKi(ev);
+      if (!nasal && !stop) continue;
       const start = Math.round(ev.a * SR), end = Math.min(N, Math.round(ev.e * SR));
       const radius = Math.round(0.006 * SR);
       const power = new Float64Array(end - start + 1);
       for (let i = start; i < end; i++) power[i - start + 1] = power[i - start] + rawOut[i] ** 2;
       const target = Math.sqrt(power[end - start] / Math.max(1, end - start));
+      let releaseLevel = 0;
+      const riseStep = 1 / (0.035 * SR);
       for (let i = start; i < end; i++) {
         const left = Math.max(start, i - radius), right = Math.min(end, i + radius + 1);
         const rms = Math.sqrt((power[right - start] - power[left - start]) / (right - left));
-        const gain = Math.max(0.40, Math.min(1.35, target / Math.max(1e-9, rms)));
+        releaseLevel = Math.min(rms, releaseLevel + riseStep * (rms - releaseLevel));
+        const ceiling = stop ? Math.min(target, 0.18 * rms + 0.82 * releaseLevel) : target;
+        const gain = Math.max(stop ? 0.18 : 0.40, Math.min(stop ? 1 : 1.35, ceiling / Math.max(1e-9, rms)));
         const mix = Math.min(1, (i - start) / (2 * radius), (end - i) / (2 * radius));
         rawOut[i] *= 1 + mix * (gain - 1);
       }
