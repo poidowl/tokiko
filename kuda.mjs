@@ -222,7 +222,7 @@ export const KUDA_PRESETS = {
   felt,
   alto,
   legato: { ...alto, stringAttackMs: 48 },
-  morbido: { ...alto, voiceAttackMs: 85 },
+  morbido: { ...alto, voiceAttackMs: 85, smoothNasal: true },
   velvet: { ...forte, stringCutoffHz: 1000, tuneDampedString: true },
   mellow: { ...forte, pharynxScale: 1.55 },
   dolce: { ...forte, pharynxScale: 1.55, mouthScale: 1.55 },
@@ -1139,6 +1139,15 @@ function buildScore(text, opts = {}) {
         }
       }
     }
+    if (opts.smoothNasal && ev.c === "n" && (ev.v === "o" || ev.v === "e")) {
+      // Keep the nasal and oral paths open together across the release.
+      const enter = Math.min(1, (sec - ev.a) / 0.024);
+      const release = Math.max(0, Math.min(1, (ev.cEnd + 0.044 - sec) / 0.065));
+      const contact = enter * enter * (3 - 2 * enter) * release * release * (3 - 2 * release);
+      vel_tr[t] = 1.85 * contact;
+      consAmt[pl][t] = 0.92 * contact;
+      consMinA[pl][t] = 0.055;
+    }
   }
 
   const lipPartSm = smooth1(Array.from(lipPart_tr), 14);
@@ -1713,6 +1722,24 @@ export function synthKuda(text, opts = {}) {
       const targetG = 1.0 + 0.26 * active * (ratio - 1.0);
       gSm = 0.9985 * gSm + 0.0015 * targetG;
       rawOut[i] *= gSm;
+    }
+  }
+
+  if (merged.smoothNasal) {
+    for (const ev of sc.events) {
+      if (ev.c !== "n" || (ev.v !== "o" && ev.v !== "e")) continue;
+      const start = Math.round(ev.a * SR), end = Math.min(N, Math.round(ev.e * SR));
+      const radius = Math.round(0.006 * SR);
+      const power = new Float64Array(end - start + 1);
+      for (let i = start; i < end; i++) power[i - start + 1] = power[i - start] + rawOut[i] ** 2;
+      const target = Math.sqrt(power[end - start] / Math.max(1, end - start));
+      for (let i = start; i < end; i++) {
+        const left = Math.max(start, i - radius), right = Math.min(end, i + radius + 1);
+        const rms = Math.sqrt((power[right - start] - power[left - start]) / (right - left));
+        const gain = Math.max(0.40, Math.min(1.35, target / Math.max(1e-9, rms)));
+        const mix = Math.min(1, (i - start) / (2 * radius), (end - i) / (2 * radius));
+        rawOut[i] *= 1 + mix * (gain - 1);
+      }
     }
   }
 
