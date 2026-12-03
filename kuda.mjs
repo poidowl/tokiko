@@ -199,7 +199,7 @@ const PIR_J = 4;
 const kawaii = { hz: 296.0, smile: 0.54, rd_base: 1.40, rd_tail: 2.14, scoop: 1.54, asp: 0.044, aspMid: 0.178, rate: 1.00 };
 export const KUDA_PRESETS = {
   kawaii,
-  clear: { ...kawaii, returnTimeScale: 0.35 },
+  clear: { ...kawaii, returnTimeScale: 0.10, closureSharpness: 8 },
   amae:   { hz: 286.0, smile: 0.48, rd_base: 1.54, rd_tail: 2.28, scoop: 1.68, asp: 0.050, aspMid: 0.195, rate: 1.08 },
   genki:  { hz: 306.0, smile: 0.60, rd_base: 1.38, rd_tail: 2.06, scoop: 1.35, asp: 0.044, aspMid: 0.182, rate: 0.95 },
 };
@@ -1222,6 +1222,8 @@ export function synthKuda(text, opts = {}) {
     srOut = 24000,
   } = merged;
 
+  const closureExponent = bernS * (merged.closureSharpness ?? 1);
+
   const sc = buildScore(text, merged);
   const { n, fpz, A_tr, velSm, voSm, rdSm, chinkSm, pLungSm, fricSm, sibAlvFricSm, sibPalFricSm, broadFricSm, glotFricSm, burstSm, labPopSm, fricJ_tr, stopSm, sighSm, f0_fr, voicedBool } = sc;
   const N = Math.max(1, Math.trunc(n * fpz * SR));
@@ -1331,7 +1333,7 @@ export function synthKuda(text, opts = {}) {
           bern = 0.5 * (1.0 - Math.cos(Math.PI * ph / tp));
         } else {
           const u = (ph - tp) / Math.max(1e-6, te - tp);
-          bern = 1.0 - Math.pow(u, bernS);
+          bern = 1.0 - Math.pow(u, closureExponent);
         }
         const chink = chinkAmp * Math.sin(Math.PI * ph / te);
         gp = bern + chink;

@@ -10,7 +10,7 @@ Node.js / ブラウザの両方でそのまま動作し、発声器官の全ソ�
 
 ## clear ブランチの試聴
 
-`player.html` の kawaii と clear で同じ文を合成できます。clear は kawaii の声門波形を平滑化する二つの時定数を 0.35 倍にした実験です。CLI でも `--preset clear` で選べます。
+`player.html` の kawaii と clear で同じ文を合成できます。clear は kawaii の声門波形を平滑化する二つの時定数を 0.10 倍、声門閉鎖曲線の指数を 8 倍にした実験です。CLI でも `--preset clear` で選べます。
 
 [比較音源](assets/clear-ab.wav) は「あー」「いー」「あおいそら、さかながおよぐ」を各 kawaii → clear で収録。seed 2024、各テイクの実効音量を統一。単独母音は 300 Hz 指定です。
 
