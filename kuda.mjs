@@ -1274,33 +1274,21 @@ function applyAntiAliasLpf(buf, srIn, cutoffHz) {
   return src;
 }
 
-// Two nearly unison strings take their excitation from the voiced output.
-function ringStrings(dry, score) {
-  const out = new Float32Array(dry.length + Math.round(1.8 * SR));
-  out.set(dry);
-  for (const tuning of [0.998, 1.002]) {
-    const line = new Float32Array(Math.ceil(SR / 40) + 2);
-    let write = 0, delay = SR / 300, feedback = 0.99, last = 0;
-    for (let i = 0; i < out.length; i++) {
-      const frame = Math.floor(i / (score.fpz * SR));
-      const voiced = frame < score.n && score.voicedBool[frame];
-      if (voiced && (i === 0 || frame !== Math.floor((i - 1) / (score.fpz * SR)))) {
-        delay = SR / Math.max(40, Math.min(2000, score.f0_fr[frame] * tuning));
-        feedback = Math.pow(0.001, delay / (2.3 * SR));
-      }
-      const read = (write + line.length - delay) % line.length;
-      const a = Math.floor(read);
-      const tap = line[a] + (read - a) * (line[(a + 1) % line.length] - line[a]);
-      line[write] = (voiced ? 0.060 * dry[i] : 0) + feedback * (0.93 * tap + 0.07 * last);
-      last = tap;
-      out[i] += 0.5 * tap * Math.min(1, (out.length - 1 - i) / (0.05 * SR));
-      write = (write + 1) % line.length;
-    }
-  }
-  let peak = 0;
-  for (const x of out) peak = Math.max(peak, Math.abs(x));
-  if (peak > 0.95) for (let i = 0; i < out.length; i++) out[i] *= 0.95 / peak;
-  return out;
+// A pitch-following string feeds the tract at the glottis, so its harmonics
+// acquire the same changing vowel resonances as the direct excitation.
+function glottalString(sampleRate) {
+  const line = new Float64Array(Math.ceil(sampleRate / 70) + 3);
+  let write = 0, last = 0;
+  return (flow, period, feedback) => {
+    const read = (write + line.length - Math.max(2, period * 0.996)) % line.length;
+    const a = Math.floor(read);
+    const tap = line[a] + (read - a) * (line[(a + 1) % line.length] - line[a]);
+    const vibration = 0.85 * tap + 0.15 * last;
+    line[write] = 0.14 * flow + feedback * vibration;
+    write = (write + 1) % line.length;
+    last = tap;
+    return 0.60 * flow + vibration;
+  };
 }
 
 export function synthKuda(text, opts = {}) {
@@ -1366,6 +1354,7 @@ export function synthKuda(text, opts = {}) {
 
   const nasalLoss = 0.9920;
   const wgSR = 2 * SR;
+  const string = merged.stringRing ? glottalString(wgSR) : null;
   const frameStepSamples = fpz * SR;
 
   for (let i = 0; i < N; i++) {
@@ -1414,6 +1403,7 @@ export function synthKuda(text, opts = {}) {
     const acSinus = 0.18;
     const velGate = Math.min(1.0, velA / 0.12);
 
+    const stringFeedback = 0.70 + 0.22 * Math.min(1, vo) * (1 - stopW);
     let sampleOut = 0.0;
 
     for (let sub = 0; sub < 2; sub++) {
@@ -1468,7 +1458,8 @@ export function synthKuda(text, opts = {}) {
       const glotJet = (vo * pLung * openMod * breathMult * (asp * lpA2 * 0.44 + aspMid * mLp3 * 0.78) + glotH);
 
       const rg = rgClosed - rgOpenDrop * vo * Math.min(1.2, lpRet2);
-      Rn[0] = (uGlot + glotJet) + rg * L[0];
+      const flow = string ? string(uGlot, periodTicks, stringFeedback) : uGlot;
+      Rn[0] = (flow + glotJet) + rg * L[0];
 
       // Calibrated young-female 16kHz-safe aerodynamic turbulence:
       // 1) s/z/ts @ 6.4-6.8 kHz (sH=0.67, sL=0.26 -> <5% 3kHz leak)
@@ -1682,17 +1673,16 @@ export function synthKuda(text, opts = {}) {
     out44[i] = rawOut[i] * gNorm + 0.0018 * roomScale * wRoom * roomLp2;
   }
 
-  const rendered = merged.stringRing ? ringStrings(out44, sc) : out44;
-  let samples = rendered;
+  let samples = out44;
   if (srOut !== SR) {
-    const src = srOut < SR ? applyAntiAliasLpf(rendered, SR, srOut * 0.46) : rendered;
-    const nOut = Math.max(1, Math.round(rendered.length * srOut / SR));
+    const src = srOut < SR ? applyAntiAliasLpf(out44, SR, srOut * 0.46) : out44;
+    const nOut = Math.max(1, Math.round(out44.length * srOut / SR));
     samples = new Float32Array(nOut);
     const ratio = SR / srOut;
     for (let i = 0; i < nOut; i++) {
       const p = i * ratio;
-      const k0 = Math.min(rendered.length - 1, Math.floor(p)), f = p - k0;
-      samples[i] = src[k0] * (1 - f) + src[Math.min(rendered.length - 1, k0 + 1)] * f;
+      const k0 = Math.min(out44.length - 1, Math.floor(p)), f = p - k0;
+      samples[i] = src[k0] * (1 - f) + src[Math.min(out44.length - 1, k0 + 1)] * f;
     }
   }
 
