@@ -8,6 +8,12 @@ Node.js / ブラウザの両方でそのまま動作し、発声器官の全ソ�
 
 - **ライブデモ（X 正方形プレイヤーカード）**：[https://poidowl.github.io/tokiko/](https://poidowl.github.io/tokiko/) （再生成: `node tools/build_player.mjs`）
 
+## clear ブランチの試聴
+
+`player.html` の kawaii と clear で同じ文を合成できます。clear は kawaii の声門波形を平滑化する二つの時定数を 0.35 倍にした実験です。CLI でも `--preset clear` で選べます。
+
+[比較音源](assets/clear-ab.wav) は「あー」「いー」「あおいそら、さかながおよぐ」を各 kawaii → clear で収録。seed 2024、各テイクの実効音量を統一。単独母音は 300 Hz 指定です。
+
 ## 特徴
 
 - **0 バイト重み・0 依存・0 EQ**：録音サンプルもニューラル重みも持たず、物理モデルのみから波形を生成
@@ -40,7 +46,7 @@ node kuda.mjs --preset amae --sr 44100 -o amae.wav "おはよう、きょうは�
 import { synthKuda, KUDA_PRESETS } from "./kuda.mjs";
 
 const { wav, samples, sr } = synthKuda("だいじょうぶ、きっと、うまく、いくよ", {
-  preset: "kawaii", // "kawaii" | "amae" | "genki"
+  preset: "kawaii", // "kawaii" | "amae" | "genki" | "clear"
   srOut: 24000,     // 24000 | 44100
   seed: 2024,       // 同一テキスト＋同一シードでビット単位に再現
 });
