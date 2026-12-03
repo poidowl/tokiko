@@ -395,7 +395,7 @@
       <span class="tag">KUDA · 仮想発声器官</span>
     </div>
     <div class="meta-right">
-      <span class="stat-chip">ソース 69.2 kB</span>
+      <span class="stat-chip">ソース 69.4 kB</span>
       <a class="gh-link" href="https://github.com/poidowl/tokiko" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </div>
   </div>
@@ -965,7 +965,7 @@ function decodeMora(m) {
   const [c, v] = K2V[m] || ["", "a"];
   return { kind: "CV", c, v, pal: false };
 }
-function buildVowelArea(v, smile = 0.52) {
+function buildVowelArea(v, smile = 0.52, contrast = 1) {
   const A = new Float64Array(M);
   const g = (j, c, w) => Math.exp(-0.5 * Math.pow((j - c) / w, 2));
   const sm = Math.max(0, Math.min(1.5, smile));
@@ -991,6 +991,7 @@ function buildVowelArea(v, smile = 0.52) {
         a = 2.35;
       }
     }
+    if (contrast !== 1 && j > 4 && v) a = 2.35 * Math.pow(a / 2.35, contrast);
     A[j] = Math.max(0.22, a);
   }
   return A;
@@ -1128,7 +1129,7 @@ function buildScore(text, opts = {}) {
   const fpz = FP / 1000.0;
   const n = Math.max(1, Math.ceil(totalT / fpz));
   const VAREA = {};
-  for (const v of ["a", "i", "u", "e", "o", ""]) VAREA[v] = buildVowelArea(v, smile);
+  for (const v of ["a", "i", "u", "e", "o", ""]) VAREA[v] = buildVowelArea(v, smile, opts.vowelContrast);
   const CPOST = buildConsPostures();
   const A_tr = Array.from({ length: n }, () => new Float64Array(M));
   const vel_tr = new Float64Array(n);

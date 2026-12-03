@@ -517,7 +517,7 @@ function decodeMora(m) {
   return { kind: "CV", c, v, pal: false };
 }
 
-export function buildVowelArea(v, smile = 0.52) {
+export function buildVowelArea(v, smile = 0.52, contrast = 1) {
   const A = new Float64Array(M);
   const g = (j, c, w) => Math.exp(-0.5 * Math.pow((j - c) / w, 2));
   const sm = Math.max(0, Math.min(1.5, smile));
@@ -543,6 +543,8 @@ export function buildVowelArea(v, smile = 0.52) {
         a = 2.35;
       }
     }
+    // Expand the oral area profile around the neutral tract for the vowel trial.
+    if (contrast !== 1 && j > 4 && v) a = 2.35 * Math.pow(a / 2.35, contrast);
     A[j] = Math.max(0.22, a);
   }
   return A;
@@ -696,7 +698,7 @@ function buildScore(text, opts = {}) {
   const n = Math.max(1, Math.ceil(totalT / fpz));
 
   const VAREA = {};
-  for (const v of ["a", "i", "u", "e", "o", ""]) VAREA[v] = buildVowelArea(v, smile);
+  for (const v of ["a", "i", "u", "e", "o", ""]) VAREA[v] = buildVowelArea(v, smile, opts.vowelContrast);
   const CPOST = buildConsPostures();
 
   const A_tr = Array.from({ length: n }, () => new Float64Array(M));
