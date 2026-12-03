@@ -24,7 +24,7 @@
  * 動作環境:
  *   Node.js / ブラウザ両対応の完全1ファイル独立 ESM (外部 import ゼロ)。
  *   - ESM: `import { synthKuda } from "./kuda.mjs"; const { wav, samples, sr } = synthKuda("こんにちは");`
- *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|maru|nagare|nagare2|soyogi] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
+ *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|maru|nagare|nagare2|soyogi|soyogi-off] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
  */
 export const SR = 44100;
 const FP = 5.0;
@@ -224,12 +224,14 @@ const clear = {
 const maru = { ...clear, mucosalCutoffHz: 1450, mucosalThird: 0.055, chestBody: 2.45, closureSharpness: 2.10 };
 const nagare = { ...maru, voiceReleaseMs: 150, breathSmoothMs: 75 };
 const nagare2 = { ...nagare, velumMs: 120 };
+const soyogi = { ...nagare2, continuousBreath: 0.72, asp: 0.025, aspMid: 0.074 };
 export const KUDA_PRESETS = {
   kawaii, clear,
   maru,
   nagare,
   nagare2,
-  soyogi: { ...nagare2, continuousBreath: 0.72, asp: 0.025, aspMid: 0.074 },
+  soyogi,
+  "soyogi-off": { ...soyogi, mucosalRing: false },
   amae:   { hz: 286.0, smile: 0.48, rd_base: 1.54, rd_tail: 2.28, scoop: 1.68, asp: 0.050, aspMid: 0.195, rate: 1.08 },
   genki:  { hz: 306.0, smile: 0.60, rd_base: 1.38, rd_tail: 2.06, scoop: 1.35, asp: 0.044, aspMid: 0.182, rate: 0.95 },
 };
