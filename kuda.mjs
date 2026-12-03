@@ -213,7 +213,7 @@ export const KUDA_PRESETS = {
   kawaii, clear,
   rich: { ...clear, epiLen: 8, epiArea: 0.55, mpLen: 7, vowelContrast: 0.87 },
   piano,
-  bari: { ...piano, octaveString: true },
+  bari: { ...piano, coupledOctave: true },
   amae:   { hz: 286.0, smile: 0.48, rd_base: 1.54, rd_tail: 2.28, scoop: 1.68, asp: 0.050, aspMid: 0.195, rate: 1.08 },
   genki:  { hz: 306.0, smile: 0.60, rd_base: 1.38, rd_tail: 2.06, scoop: 1.35, asp: 0.044, aspMid: 0.182, rate: 0.95 },
 };
@@ -1278,17 +1278,25 @@ function applyAntiAliasLpf(buf, srIn, cutoffHz) {
 
 // A pitch-following string feeds the tract at the glottis, so its harmonics
 // acquire the same changing vowel resonances as the direct excitation.
-function glottalString(sampleRate, direct = 0.60, drive = 0.14) {
+function glottalString(sampleRate, direct = 0.60, drive = 0.14, coupledOctave = false) {
   const line = new Float64Array(Math.ceil(sampleRate / 70) + 3);
   let write = 0, last = 0;
   return (flow, period, feedback) => {
     const read = (write + line.length - Math.max(2, period * 0.996)) % line.length;
     const a = Math.floor(read);
     const tap = line[a] + (read - a) * (line[(a + 1) % line.length] - line[a]);
-    const vibration = 0.85 * tap + 0.15 * last;
+    // The half-period tap shares the same stored energy and release as the full loop.
+    let returning = tap;
+    if (coupledOctave) {
+      const half = (write + line.length - Math.max(2, period * 0.996) / 2) % line.length;
+      const b = Math.floor(half);
+      const halfTap = line[b] + (half - b) * (line[(b + 1) % line.length] - line[b]);
+      returning += 0.12 * (halfTap - tap);
+    }
+    const vibration = 0.85 * returning + 0.15 * last;
     line[write] = drive * flow + feedback * vibration;
     write = (write + 1) % line.length;
-    last = tap;
+    last = returning;
     return direct * flow + vibration;
   };
 }
@@ -1356,9 +1364,8 @@ export function synthKuda(text, opts = {}) {
 
   const nasalLoss = 0.9920;
   const wgSR = 2 * SR;
-  const strong = merged.stringRing && merged.octaveString;
-  const string = merged.stringRing ? glottalString(wgSR, strong ? 0.28 : 0.60, strong ? 0.24 : 0.14) : null;
-  const octave = strong ? glottalString(wgSR, 0, 0.30) : null;
+  const strong = merged.stringRing && merged.coupledOctave;
+  const string = merged.stringRing ? glottalString(wgSR, strong ? 0.28 : 0.60, strong ? 0.30 : 0.14, strong) : null;
   const frameStepSamples = fpz * SR;
 
   for (let i = 0; i < N; i++) {
@@ -1462,8 +1469,7 @@ export function synthKuda(text, opts = {}) {
       const glotJet = (vo * pLung * openMod * breathMult * (asp * lpA2 * 0.44 + aspMid * mLp3 * 0.78) + glotH);
 
       const rg = rgClosed - rgOpenDrop * vo * Math.min(1.2, lpRet2);
-      let flow = string ? string(uGlot, periodTicks, stringFeedback) : uGlot;
-      if (octave) flow += octave(uGlot, periodTicks * 0.5, stringFeedback);
+      const flow = string ? string(uGlot, periodTicks, stringFeedback) : uGlot;
       Rn[0] = (flow + glotJet) + rg * L[0];
 
       // Calibrated young-female 16kHz-safe aerodynamic turbulence:
