@@ -24,7 +24,7 @@
  * 動作環境:
  *   Node.js / ブラウザ両対応の完全1ファイル独立 ESM (外部 import ゼロ)。
  *   - ESM: `import { synthKuda } from "./kuda.mjs"; const { wav, samples, sr } = synthKuda("こんにちは");`
- *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|rich] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
+ *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
  */
 export const SR = 44100;
 const FP = 5.0;
@@ -211,6 +211,7 @@ const clear = {
 export const KUDA_PRESETS = {
   kawaii, clear,
   rich: { ...clear, epiLen: 8, epiArea: 0.55, mpLen: 7, vowelContrast: 0.87 },
+  piano: { ...clear, epiLen: 8, epiArea: 0.55, mpLen: 7, vowelContrast: 0.87, stringRing: true },
   amae:   { hz: 286.0, smile: 0.48, rd_base: 1.54, rd_tail: 2.28, scoop: 1.68, asp: 0.050, aspMid: 0.195, rate: 1.08 },
   genki:  { hz: 306.0, smile: 0.60, rd_base: 1.38, rd_tail: 2.06, scoop: 1.35, asp: 0.044, aspMid: 0.182, rate: 0.95 },
 };
@@ -1273,6 +1274,35 @@ function applyAntiAliasLpf(buf, srIn, cutoffHz) {
   return src;
 }
 
+// Two nearly unison strings take their excitation from the voiced output.
+function ringStrings(dry, score) {
+  const out = new Float32Array(dry.length + Math.round(1.8 * SR));
+  out.set(dry);
+  for (const tuning of [0.998, 1.002]) {
+    const line = new Float32Array(Math.ceil(SR / 40) + 2);
+    let write = 0, delay = SR / 300, feedback = 0.99, last = 0;
+    for (let i = 0; i < out.length; i++) {
+      const frame = Math.floor(i / (score.fpz * SR));
+      const voiced = frame < score.n && score.voicedBool[frame];
+      if (voiced && (i === 0 || frame !== Math.floor((i - 1) / (score.fpz * SR)))) {
+        delay = SR / Math.max(40, Math.min(2000, score.f0_fr[frame] * tuning));
+        feedback = Math.pow(0.001, delay / (2.3 * SR));
+      }
+      const read = (write + line.length - delay) % line.length;
+      const a = Math.floor(read);
+      const tap = line[a] + (read - a) * (line[(a + 1) % line.length] - line[a]);
+      line[write] = (voiced ? 0.060 * dry[i] : 0) + feedback * (0.93 * tap + 0.07 * last);
+      last = tap;
+      out[i] += 0.5 * tap * Math.min(1, (out.length - 1 - i) / (0.05 * SR));
+      write = (write + 1) % line.length;
+    }
+  }
+  let peak = 0;
+  for (const x of out) peak = Math.max(peak, Math.abs(x));
+  if (peak > 0.95) for (let i = 0; i < out.length; i++) out[i] *= 0.95 / peak;
+  return out;
+}
+
 export function synthKuda(text, opts = {}) {
   const presetObj = KUDA_PRESETS[opts.preset || "kawaii"] || KUDA_PRESETS.kawaii;
   const merged = Object.assign({}, presetObj, opts);
@@ -1652,16 +1682,17 @@ export function synthKuda(text, opts = {}) {
     out44[i] = rawOut[i] * gNorm + 0.0018 * roomScale * wRoom * roomLp2;
   }
 
-  let samples = out44;
+  const rendered = merged.stringRing ? ringStrings(out44, sc) : out44;
+  let samples = rendered;
   if (srOut !== SR) {
-    const src = srOut < SR ? applyAntiAliasLpf(out44, SR, srOut * 0.46) : out44;
-    const nOut = Math.max(1, Math.round(N * srOut / SR));
+    const src = srOut < SR ? applyAntiAliasLpf(rendered, SR, srOut * 0.46) : rendered;
+    const nOut = Math.max(1, Math.round(rendered.length * srOut / SR));
     samples = new Float32Array(nOut);
     const ratio = SR / srOut;
     for (let i = 0; i < nOut; i++) {
       const p = i * ratio;
-      const k0 = Math.min(N - 1, Math.floor(p)), f = p - k0;
-      samples[i] = src[k0] * (1 - f) + src[Math.min(N - 1, k0 + 1)] * f;
+      const k0 = Math.min(rendered.length - 1, Math.floor(p)), f = p - k0;
+      samples[i] = src[k0] * (1 - f) + src[Math.min(rendered.length - 1, k0 + 1)] * f;
     }
   }
 
@@ -1670,14 +1701,14 @@ export function synthKuda(text, opts = {}) {
 
 
 // CLI entrypoint (Node.js only; completely skipped in browsers):
-// node kuda.mjs [--preset kawaii|amae|genki|clear|rich] [--sr 24000|44100] [--flat 305] -o out.wav "テキスト"
+// node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano] [--sr 24000|44100] [--flat 305] -o out.wav "テキスト"
 if (typeof process !== "undefined" && process.versions?.node && process.argv?.[1]) {
   const { pathToFileURL } = await import("node:url");
   if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const fs = await import("node:fs");
     const args = process.argv.slice(2);
     let outPath = "kuda_out.wav", preset = "kawaii", srOut = 24000, flatHz = null, seed = 2024, textParts = [], optsDone = false;
-    const usage = "使い方: node kuda.mjs [--preset kawaii|amae|genki|clear|rich] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav [--] \"テキスト\"";
+    const usage = "使い方: node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav [--] \"テキスト\"";
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       if (optsDone || !a.startsWith("-") || a === "-") { textParts.push(a); continue; }
