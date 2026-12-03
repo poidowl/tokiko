@@ -33,6 +33,7 @@
 | **梨状窩（りじょうか）側枝** | 若年女性の浅い梨状窩 `MP = 3`（`PIR_J = 4` で分岐、4–5 kHz 帯の反共振谷を形成） | Dang & Honda (1997) |
 | **声門流（LF モデル ＋ Rd 制御）** | 2 段指数リターン相 `ta1` / `ta2`、全体波形パラメータ `rd`（`rd_base` / `rd_tail`）→ `oq`, `rkp`, `tp`, `ta1` | Fant, Liljencrants & Lin (1985); Fant (1995) |
 | **女性声質の息漏れ・後部声門間隙** | 後部間隙気流 `chinkAmp`、3 極温息フィルタ `asp` / `aspMid`、語尾息抜け `sigh` | Klatt & Klatt (1990) |
+| **周期記憶粘膜波導波管 ＋ 声門下胸声 ＋ ソフト起声** | 声道入口手前の `mucosalRing`（`0.996 T0` + `2F0`/`3F0` 結合）、声門下気管共鳴 `chestBody`（`510 Hz`）、声帯内転ランプ `voiceAttackMs`（`74 ms`） | Ishizaka & Flanagan (1972); Titze (1988); Lulich (2010) |
 | **喉頭管カラー ＋ 音源–声道相互作用** | 軟粘膜喉頭管（`kawaii`: 4段 / `clear`: 6段 2.4 cm による 3 kHz 帯リング共鳴）、声道反射圧 `pLoad` | Titze & Story (1997) |
 | **周波数依存の軟組織壁インピーダンス** | 受動 RC 壁アドミタンス `fleshPhar` / `fleshOral`（低域 `F1` 箱鳴り制振 ＋ 高域 `F2–F3` 剛体壁共鳴） | Ishizaka, French & Flanagan (1975) |
 | **口唇・鼻孔の放射インピーダンス** | 等価半径 `aLip = Math.sqrt(lipArea / Math.PI)`、遮断周波数 `fRad`、放射利得 `lipGain = Math.sqrt(lipArea / 3.0)` | Flanagan (1972) |
@@ -61,6 +62,11 @@
    - LF モデルの各パラメータを単一の声質形状パラメータ `Rd` に統合した定式化。プリセット（`kawaii` / `amae` / `genki`）の `rd_base` / `rd_tail` から `oq`, `rkp`, `ta1` への写像に使っています。
 6. **Klatt, D. H., & Klatt, L. C. (1990).** "Analysis, synthesis, and perception of voice quality variations among female and male talkers." *Journal of the Acoustical Society of America*, 87(2), 820–857.
    - 女性話者に特徴的な後部声門間隙（posterior glottal chink）からの漏れ気流と吸気性ノイズ・高域傾斜を分析した古典的研究。`chinkAmp`、3 極温息フィルタ（`asp`, `aspMid`）、語尾の息抜け（`sigh`）の設計根拠です。
+6b. **Ishizaka, K., & Flanagan, J. L. (1972).** "Synthesis of voiced sounds from a two-mass model of the vocal cords." *Bell System Technical Journal*, 51(6), 1233–1268.
+6c. **Titze, I. R. (1988).** "The physics of small-amplitude oscillation of the vocal folds." *Journal of the Acoustical Society of America*, 83(4), 1536–1546.
+6d. **Lulich, S. M. (2010).** "Subglottal resonances and distinctive features." *Journal of Phonetics*, 38(1), 20–32.
+7a. **Sundberg, J. (1974).** "Articulatory interpretation of the 'singing formant'." *Journal of the Acoustical Society of America*, 55(4), 838–844.
+7b. **Titze, I. R. (1989).** "On the relation between subglottal pressure and fundamental frequency in phonation." *Journal of the Acoustical Society of America*, 85(2), 901–906.
 7. **Titze, I. R., & Story, B. H. (1997).** "Acoustic interactions of the voice source with the lower vocal tract." *Journal of the Acoustical Society of America*, 101(4), 2234–2243.
    - 喉頭管（epilarynx tube）の狭まりと、声道側からの音圧フィードバックによる音源–フィルタ相互作用（source–tract interaction）の理論。`j=0..3` の `epiLoss` および `pLoad` による声門流変調に取り入れています。
 8. **Flanagan, J. L. (1972).** *Speech Analysis Synthesis and Perception* (2nd ed.). Springer-Verlag, Berlin.

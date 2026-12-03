@@ -26,6 +26,7 @@ const gapNext = new Float32Array(Math.round(sr * 0.58));
 for (const [txt, extra] of [
   ["あーー", { flatHz: 300 }],
   ["いーー", { flatHz: 300 }],
+  ["ときこです、よろしくね", {}],
   ["あおいそら、さかながおよぐ", {}],
   ["こえのくりあなひびき、じつげんす'っぞ！", {}],
 ]) {
