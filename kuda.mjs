@@ -24,7 +24,7 @@
  * 動作環境:
  *   Node.js / ブラウザ両対応の完全1ファイル独立 ESM (外部 import ゼロ)。
  *   - ESM: `import { synthKuda } from "./kuda.mjs"; const { wav, samples, sr } = synthKuda("こんにちは");`
- *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|maru|nagare|nagare2] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
+ *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|maru|nagare|nagare2|soyogi] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
  */
 export const SR = 44100;
 const FP = 5.0;
@@ -223,11 +223,13 @@ const clear = {
 };
 const maru = { ...clear, mucosalCutoffHz: 1450, mucosalThird: 0.055, chestBody: 2.45, closureSharpness: 2.10 };
 const nagare = { ...maru, voiceReleaseMs: 150, breathSmoothMs: 75 };
+const nagare2 = { ...nagare, velumMs: 120 };
 export const KUDA_PRESETS = {
   kawaii, clear,
   maru,
   nagare,
-  nagare2: { ...nagare, velumMs: 120 },
+  nagare2,
+  soyogi: { ...nagare2, continuousBreath: 0.72, asp: 0.025, aspMid: 0.074 },
   amae:   { hz: 286.0, smile: 0.48, rd_base: 1.54, rd_tail: 2.28, scoop: 1.68, asp: 0.050, aspMid: 0.195, rate: 1.08 },
   genki:  { hz: 306.0, smile: 0.60, rd_base: 1.38, rd_tail: 2.06, scoop: 1.35, asp: 0.044, aspMid: 0.182, rate: 0.95 },
 };
@@ -1443,6 +1445,10 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
   const mucExcRise = mucosalAttackMs > 0.0 ? (1.0 / (mucosalAttackMs * 0.001 * wgSR)) : 1.0;
   let bodyLow = 0.0;
   const bodyAlpha = chestBody > 0.0 ? (1.0 - Math.exp(-2.0 * Math.PI * 510.0 / wgSR)) : 0.0;
+  const continuousBreath = cfg[28];
+  const breathRise = -Math.expm1(-1 / (0.018 * SR));
+  const breathFall = -Math.expm1(-1 / (0.065 * SR));
+  let flowingBreath = 0;
   let attackPhase = voiceAttackMs > 0.0 ? 0.0 : 1.0;
   const attackRise = voiceAttackMs > 0.0 ? (1.0 / (voiceAttackMs * 0.001 * wgSR)) : 1.0;
 
@@ -1555,6 +1561,9 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
     const aR = aRBase + daR * frac;
     const oneMinusAR = 1.0 - aR;
     const lipGain = lipGainBase + dlipGain * frac;
+    if (continuousBreath) {
+      flowingBreath += (vo - flowingBreath) * (vo > flowingBreath ? breathRise : breathFall);
+    }
     const velPos = velA > 0.0 ? velA : 0.0;
     const velGate = velPos < 0.12 ? (velPos / 0.12) : 1.0;
 
@@ -1664,7 +1673,9 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
 
       const openMod = syncAsp ? (0.03 + 0.97 * (lpRet2 < 1.3 ? lpRet2 : 1.3)) : (0.26 + 0.74 * (lpRet2 < 1.4 ? lpRet2 : 1.4));
       const glotH = (1.0 - vo) * glotF * 1.50 * (0.72 * mLp3 + 0.28 * lpA2);
-      const glotJet = (vo * pLung * openMod * breathMult * (asp * lpA2 * 0.44 + aspMid * mLp3 * 0.78) + glotH);
+      const breathDrive = (1 - continuousBreath) * vo * openMod
+        + continuousBreath * flowingBreath * (1 - stopW) * 0.70;
+      const glotJet = (breathDrive * pLung * breathMult * (asp * lpA2 * 0.44 + aspMid * mLp3 * 0.78) + glotH);
 
       let srcFlow = uGlot + glotJet;
       if (mucosalRing) {
@@ -1959,7 +1970,7 @@ export function synthKuda(text, opts = {}) {
   const AFlat = new Float64Array(n * M_cur);
   for (let t = 0; t < n; t++) AFlat.set(sc.A_tr[t], t * M_cur);
 
-  const cfg = new Float64Array(28);
+  const cfg = new Float64Array(29);
   cfg[0]  = merged.seed;
   cfg[1]  = merged.asp;
   cfg[2]  = merged.aspMid;
@@ -1988,6 +1999,7 @@ export function synthKuda(text, opts = {}) {
   cfg[25] = merged.chestBody;
   cfg[26] = merged.voiceAttackMs;
   cfg[27] = merged.voiceReleaseMs ?? 0;
+  cfg[28] = merged.continuousBreath ?? 0;
 
   const closureLut = getClosureLut(closureExponent);
   const rawOut = new Float32Array(N);

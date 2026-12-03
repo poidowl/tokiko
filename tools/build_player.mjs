@@ -471,6 +471,7 @@ const playerHtml = `<!DOCTYPE html>
       <button class="preset-btn" type="button" data-preset="maru">maru</button>
       <button class="preset-btn" type="button" data-preset="nagare">nagare</button>
       <button class="preset-btn" type="button" data-preset="nagare2">nagare2</button>
+      <button class="preset-btn" type="button" data-preset="soyogi">soyogi</button>
     </div>
     <div class="tools-right">
       <button id="seedBtn" class="mini-btn" type="button" title="乱数シード切替">🎲 seed 2024</button>
@@ -527,7 +528,7 @@ const rateVal = document.getElementById("rateVal");
 const sampleBtns = Array.from(document.querySelectorAll(".sample-btn"));
 const presetBtns = Array.from(document.querySelectorAll(".preset-btn"));
 
-const BREATH_PRESET_PCT = { kawaii: 30, amae: 42, genki: 26, clear: 18, maru: 18, nagare: 18, nagare2: 18 };
+const BREATH_PRESET_PCT = { kawaii: 30, amae: 42, genki: 26, clear: 18, maru: 18, nagare: 18, nagare2: 18, soyogi: 18 };
 
 let curPreset = "kawaii";
 let curSeed = 2024;
