@@ -24,7 +24,7 @@
  * 動作環境:
  *   Node.js / ブラウザ両対応の完全1ファイル独立 ESM (外部 import ゼロ)。
  *   - ESM: `import { synthKuda } from "./kuda.mjs"; const { wav, samples, sr } = synthKuda("こんにちは");`
- *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
+ *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|maru] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
  */
 export const SR = 44100;
 const FP = 5.0;
@@ -204,25 +204,26 @@ const SIN_J = 15;
 const PIR_J = 4;
 
 const kawaii = { hz: 296.0, smile: 0.54, rd_base: 1.40, rd_tail: 2.14, scoop: 1.54, asp: 0.044, aspMid: 0.178, rate: 1.00 };
+const clear = {
+  ...kawaii,
+  epiLen: 6, epiArea: 0.30, pharOpen: 1.35, mpLen: 5, sinOnNasal: true,
+  wallLoss: 0.9996, cheekLoss: 0.9995, epiLoss: 0.9996,
+  fleshYield: 0.095, neckRad: 0.072,
+  rgClosed: 0.958, rgOpenDrop: 0.145,
+  rd_base: 1.24, rd_tail: 1.92, oqFloor: 0.61,
+  closureSharpness: 2.46, returnTimeScale: 0.67,
+  chinkScale: 0.24, asp: 0.013, aspMid: 0.030, syncAsp: true,
+  jitterScale: 0.24, epiSway: 0.026,
+  accentLung: 0.098, agcDepth: 0.10,
+  mucosalRing: true, mucosalDirect: 0.50, mucosalDrive: 0.24, mucosalFb: 0.265,
+  mucosalCutoffHz: 2350, mucosalOctave: 0.12, mucosalThird: 0.085, mucosalAttackMs: 46,
+  chestBody: 1.52, voiceAttackMs: 74,
+  viscAlpha: 0.79, roomScale: 0.05,
+  vowelContrast: 1.02, clearArtic: true,
+};
 export const KUDA_PRESETS = {
-  kawaii,
-  clear: {
-    ...kawaii,
-    epiLen: 6, epiArea: 0.30, pharOpen: 1.35, mpLen: 5, sinOnNasal: true,
-    wallLoss: 0.9996, cheekLoss: 0.9995, epiLoss: 0.9996,
-    fleshYield: 0.095, neckRad: 0.072,
-    rgClosed: 0.958, rgOpenDrop: 0.145,
-    rd_base: 1.24, rd_tail: 1.92, oqFloor: 0.61,
-    closureSharpness: 2.46, returnTimeScale: 0.67,
-    chinkScale: 0.24, asp: 0.013, aspMid: 0.030, syncAsp: true,
-    jitterScale: 0.24, epiSway: 0.026,
-    accentLung: 0.098, agcDepth: 0.10,
-    mucosalRing: true, mucosalDirect: 0.50, mucosalDrive: 0.24, mucosalFb: 0.265,
-    mucosalCutoffHz: 2350, mucosalOctave: 0.12, mucosalThird: 0.085, mucosalAttackMs: 46,
-    chestBody: 1.52, voiceAttackMs: 74,
-    viscAlpha: 0.79, roomScale: 0.05,
-    vowelContrast: 1.02, clearArtic: true,
-  },
+  kawaii, clear,
+  maru: { ...clear, mucosalCutoffHz: 1450, mucosalThird: 0.055, chestBody: 2.45, closureSharpness: 2.10 },
   amae:   { hz: 286.0, smile: 0.48, rd_base: 1.54, rd_tail: 2.28, scoop: 1.68, asp: 0.050, aspMid: 0.195, rate: 1.08 },
   genki:  { hz: 306.0, smile: 0.60, rd_base: 1.38, rd_tail: 2.06, scoop: 1.35, asp: 0.044, aspMid: 0.182, rate: 0.95 },
 };
