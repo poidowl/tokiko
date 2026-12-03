@@ -9,8 +9,8 @@ const ROOT = path.resolve(HERE, "..");
 const OUT_DIR = process.argv[2] ? path.resolve(process.argv[2]) : ROOT;
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-const VERSION = "v0.1.3";
-const PLAYER_REV = "v0.1.3-live1";
+const VERSION = "v0.1.4";
+const PLAYER_REV = "v0.1.4-live1";
 const VERSION_NOTE = "clear：透明声道共鳴（2.4cm喉頭管・2.0cm梨状窩・軟組織壁）＋子音純物理（両唇共調音・破擦閉鎖ゲート・軟口蓋円唇保持）";
 const PAGES_BASE = "https://poidowl.github.io/tokiko";
 const REPO_URL = "https://github.com/poidowl/tokiko";
