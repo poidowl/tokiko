@@ -362,6 +362,7 @@
   [data-preset="kawaii"].active { background: #ffa9bf; }
   [data-preset="amae"].active { background: #cab6f5; }
   [data-preset="genki"].active { background: #8addbd; }
+  [data-preset="rich"].active { background: #ffbc98; }
   [data-preset="clear"].active { background: #8ce4ff; }
   .knobs { border-radius: 12px; }
   :focus-visible { outline: 3px solid #614898; outline-offset: 1px; }
@@ -396,7 +397,7 @@
       <span class="tag">KUDA · 仮想発声器官</span>
     </div>
     <div class="meta-right">
-      <span class="stat-chip">ソース 75.3 kB</span>
+      <span class="stat-chip">ソース 82.5 kB</span>
       <a class="gh-link" href="https://github.com/poidowl/tokiko" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </div>
   </div>
@@ -431,6 +432,18 @@
       <button class="preset-btn" type="button" data-preset="amae">amae</button>
       <button class="preset-btn" type="button" data-preset="genki">genki</button>
       <button class="preset-btn" type="button" data-preset="clear">clear</button>
+      <button class="preset-btn" type="button" data-preset="rich">rich</button>
+      <button class="preset-btn" type="button" data-preset="piano">piano</button>
+      <button class="preset-btn" type="button" data-preset="bari">bari</button>
+      <button class="preset-btn" type="button" data-preset="forte">forte</button>
+      <button class="preset-btn" type="button" data-preset="fortissimo">fortissimo</button>
+      <button class="preset-btn" type="button" data-preset="mellow">mellow</button>
+      <button class="preset-btn" type="button" data-preset="dolce">dolce</button>
+      <button class="preset-btn" type="button" data-preset="felt">felt</button>
+      <button class="preset-btn" type="button" data-preset="velvet">velvet</button>
+      <button class="preset-btn" type="button" data-preset="alto">alto</button>
+      <button class="preset-btn" type="button" data-preset="legato">legato</button>
+      <button class="preset-btn" type="button" data-preset="morbido">morbido</button>
     </div>
     <div class="tools-right">
       <button id="seedBtn" class="mini-btn" type="button" title="乱数シード切替">🎲 seed 2024</button>
@@ -493,7 +506,7 @@
  * 動作環境:
  *   Node.js / ブラウザ両対応の完全1ファイル独立 ESM (外部 import ゼロ)。
  *   - ESM: `import { synthKuda } from "./kuda.mjs"; const { wav, samples, sr } = synthKuda("こんにちは");`
- *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
+ *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce|felt|velvet|alto|legato|morbido] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
  */
 const SR = 44100;
 const FP = 5.0;
@@ -658,19 +671,36 @@ const VEL_J = 14;
 const SIN_J = 15;
 const PIR_J = 4;
 const kawaii = { hz: 296.0, smile: 0.54, rd_base: 1.40, rd_tail: 2.14, scoop: 1.54, asp: 0.044, aspMid: 0.178, rate: 1.00 };
+const clear = {
+  ...kawaii,
+  epiLen: 6, epiArea: 0.34, mpLen: 5, sinOnNasal: true,
+  wallLoss: 0.9995, cheekLoss: 0.9994, epiLoss: 0.9995, fleshYield: 0.052,
+  rgClosed: 0.948, rgOpenDrop: 0.135,
+  rd_base: 1.28, rd_tail: 1.96, oqFloor: 0.63,
+  closureSharpness: 2.35, returnTimeScale: 0.70,
+  chinkScale: 0.38, asp: 0.020, aspMid: 0.058,
+  jitterScale: 0.34, viscAlpha: 0.74, roomScale: 0.15,
+  vowelContrast: 1.06, clearArtic: true,
+};
+const piano = { ...clear, epiLen: 8, epiArea: 0.55, mpLen: 7, vowelContrast: 0.87, stringRing: true };
+const bari = { ...piano, coupledOctave: true };
+const forte = { ...bari, thirdTap: 0.09, closureSharpness: 3.4 };
+const felt = { ...forte, stringCutoffHz: 1800 };
+const alto = { ...felt, lowBody: 3.0 };
 const KUDA_PRESETS = {
-  kawaii,
-  clear: {
-    ...kawaii,
-    epiLen: 6, epiArea: 0.34, mpLen: 5, sinOnNasal: true,
-    wallLoss: 0.9995, cheekLoss: 0.9994, epiLoss: 0.9995, fleshYield: 0.052,
-    rgClosed: 0.948, rgOpenDrop: 0.135,
-    rd_base: 1.28, rd_tail: 1.96, oqFloor: 0.63,
-    closureSharpness: 2.35, returnTimeScale: 0.70,
-    chinkScale: 0.38, asp: 0.020, aspMid: 0.058,
-    jitterScale: 0.34, viscAlpha: 0.74, roomScale: 0.15,
-    vowelContrast: 1.06, clearArtic: true,
-  },
+  kawaii, clear,
+  rich: { ...clear, epiLen: 8, epiArea: 0.55, mpLen: 7, vowelContrast: 0.87 },
+  piano,
+  bari,
+  forte,
+  felt,
+  alto,
+  legato: { ...alto, stringAttackMs: 48 },
+  morbido: { ...alto, voiceAttackMs: 85, smoothNasal: true, softenStops: true },
+  velvet: { ...forte, stringCutoffHz: 1000, tuneDampedString: true },
+  mellow: { ...forte, pharynxScale: 1.55 },
+  dolce: { ...forte, pharynxScale: 1.55, mouthScale: 1.55 },
+  fortissimo: { ...bari, thirdTap: 0.23, closureSharpness: 5.0 },
   amae:   { hz: 286.0, smile: 0.48, rd_base: 1.54, rd_tail: 2.28, scoop: 1.68, asp: 0.050, aspMid: 0.195, rate: 1.08 },
   genki:  { hz: 306.0, smile: 0.60, rd_base: 1.38, rd_tail: 2.06, scoop: 1.35, asp: 0.044, aspMid: 0.182, rate: 0.95 },
 };
@@ -976,7 +1006,7 @@ function decodeMora(m) {
   const [c, v] = K2V[m] || ["", "a"];
   return { kind: "CV", c, v, pal: false };
 }
-function buildVowelArea(v, smile = 0.52, contrast = 1, epiLen = 4, epiArea = 0.33) {
+function buildVowelArea(v, smile = 0.52, contrast = 1, epiLen = 4, epiArea = 0.33, pharynxScale = 1, mouthScale = 1) {
   const extraEpi = epiLen - 4;
   const M_cur = M + extraEpi;
   const A = new Float64Array(M_cur);
@@ -1006,6 +1036,8 @@ function buildVowelArea(v, smile = 0.52, contrast = 1, epiLen = 4, epiArea = 0.3
         a = 2.35;
       }
       if (contrast !== 1 && v) a = 2.35 * Math.pow(a / 2.35, contrast);
+      if (v && pharynxScale !== 1) a *= 1 + (pharynxScale - 1) * g(j, 10.5, 3.2);
+      if (v && mouthScale !== 1) a *= 1 + (mouthScale - 1) * g(j, 25.5, 2.4) * Math.min(1, (M - 1 - j) / 3);
     }
     A[jFull] = Math.max(0.22, a);
   }
@@ -1066,6 +1098,9 @@ function effPlace(c, v, pal) {
   if (pl === "vel" && v === "a") return "velA";
   if (c === "h" && (v === "i" || pal)) return "pal";
   return pl;
+}
+function isToOrKi(ev) {
+  return (ev.c === "t" && ev.v === "o") || (ev.c === "k" && ev.v === "i");
 }
 function buildScore(text, opts = {}) {
   const {
@@ -1161,7 +1196,7 @@ function buildScore(text, opts = {}) {
   const chinkScale = opts.chinkScale ?? 1.0;
   const clearArtic = Boolean(opts.clearArtic);
   const VAREA = {};
-  for (const v of ["a", "i", "u", "e", "o", ""]) VAREA[v] = buildVowelArea(v, smile, opts.vowelContrast, epiLen, opts.epiArea ?? 0.33);
+  for (const v of ["a", "i", "u", "e", "o", ""]) VAREA[v] = buildVowelArea(v, smile, opts.vowelContrast, epiLen, opts.epiArea ?? 0.33, opts.pharynxScale, opts.mouthScale);
   const CPOST = buildConsPostures(epiLen, (opts.epiArea ?? 0.33) + 0.03, clearArtic);
   const A_tr = Array.from({ length: n }, () => new Float64Array(M_cur));
   const vel_tr = new Float64Array(n);
@@ -1388,7 +1423,7 @@ function buildScore(text, opts = {}) {
             if (isVL && rel < vlStart) glotFric_tr[t] = 0.38 * bEnv;
           } else {
             const bAmp = isVL ? (pl === "alv" ? 0.96 : (clearArtic ? 0.82 : 0.70)) : (pl === "alv" ? 0.86 : (clearArtic ? 0.74 : 0.56));
-            burst_tr[t] = bAmp * bEnv;
+            burst_tr[t] = bAmp * bEnv * (opts.softenStops && isToOrKi(ev) ? 0.50 : 1);
           }
           fricJ_tr[t] = CONS_LOC[pl].inj;
         }
@@ -1529,6 +1564,14 @@ function buildScore(text, opts = {}) {
           pLung_tr[t] *= 1.0 - (ev.isUttEnd ? 0.42 : 0.20) * ((vU - 0.58) / 0.42);
         }
       }
+    }
+    if (opts.smoothNasal && ev.c === "n" && (ev.v === "o" || ev.v === "e")) {
+      const enter = Math.min(1, (sec - ev.a) / 0.024);
+      const release = Math.max(0, Math.min(1, (ev.cEnd + 0.044 - sec) / 0.065));
+      const contact = enter * enter * (3 - 2 * enter) * release * release * (3 - 2 * release);
+      vel_tr[t] = 1.85 * contact;
+      consAmt[pl][t] = 0.92 * contact;
+      consMinA[pl][t] = 0.055;
     }
   }
   const lipPartSm = smooth1(Array.from(lipPart_tr), 14);
@@ -1671,6 +1714,39 @@ function applyAntiAliasLpf(buf, srIn, cutoffHz) {
   }
   return src;
 }
+function glottalString(sampleRate, direct = 0.60, drive = 0.14, coupledOctave = false, thirdTap = 0, cutoffHz = 0, tune = false) {
+  const line = new Float64Array(Math.ceil(sampleRate / 70) + 3);
+  const damping = cutoffHz > 0 ? -Math.expm1(-2 * Math.PI * cutoffHz / sampleRate) : 1;
+  const filterDelay = tune && damping > 0 ? (1 - damping) / damping : 0;
+  let write = 0, last = 0, damped = 0;
+  return (flow, period, feedback, excitationGain) => {
+    const read = (write + line.length - Math.max(2, period * 0.996 - filterDelay)) % line.length;
+    const a = Math.floor(read);
+    const tap = line[a] + (read - a) * (line[(a + 1) % line.length] - line[a]);
+    let returning = tap;
+    if (coupledOctave) {
+      const half = (write + line.length - Math.max(2, period * 0.996 - filterDelay) / 2) % line.length;
+      const b = Math.floor(half);
+      const halfTap = line[b] + (half - b) * (line[(b + 1) % line.length] - line[b]);
+      returning += 0.12 * (halfTap - tap);
+    }
+    if (thirdTap) {
+      const third = (write + line.length - Math.max(2, period * 0.996 - filterDelay) / 3) % line.length;
+      const j = Math.floor(third);
+      const thirdReturn = line[j] + (third - j) * (line[(j + 1) % line.length] - line[j]);
+      returning += thirdTap * (thirdReturn - tap);
+    }
+    let vibration = 0.85 * returning + 0.15 * last;
+    if (damping < 1) {
+      damped += damping * (vibration - damped);
+      vibration = damped;
+    }
+    line[write] = drive * flow * excitationGain + feedback * vibration;
+    write = (write + 1) % line.length;
+    last = returning;
+    return direct * flow + vibration;
+  };
+}
 function synthKuda(text, opts = {}) {
   const presetObj = KUDA_PRESETS[opts.preset || "kawaii"] || KUDA_PRESETS.kawaii;
   const merged = Object.assign({}, presetObj, opts);
@@ -1727,6 +1803,13 @@ function synthKuda(text, opts = {}) {
   let roomLp1 = 0.0, roomLp2 = 0.0;
   const nasalLoss = 0.9920;
   const wgSR = 2 * SR;
+  const strong = merged.stringRing && merged.coupledOctave;
+  const bodyAlpha = -Math.expm1(-2 * Math.PI * 510 / wgSR);
+  let bodyLow = 0;
+  const string = merged.stringRing ? glottalString(wgSR, strong ? 0.28 : 0.60, strong ? 0.30 : 0.14, strong, merged.thirdTap, merged.stringCutoffHz, merged.tuneDampedString) : null;
+  const attackMs = merged.voiceAttackMs ?? merged.stringAttackMs;
+  const attackStep = attackMs > 0 ? 1000 / (attackMs * SR) : 0;
+  let attackPhase = 0;
   const frameStepSamples = fpz * SR;
   for (let i = 0; i < N; i++) {
     const fPos = i / frameStepSamples;
@@ -1767,6 +1850,15 @@ function synthKuda(text, opts = {}) {
     const aNos = Math.exp(-2.0 * Math.PI * 5600.0 / wgSR);
     const acSinus = 0.18;
     const velGate = Math.min(1.0, velA / 0.12);
+    let excitationGain = 1;
+    if (attackStep) {
+      attackPhase = voicedBool[f0Idx] ? Math.min(1, attackPhase + attackStep) : Math.max(0, attackPhase - 4 * attackStep);
+      excitationGain = attackPhase * attackPhase * (3 - 2 * attackPhase);
+    }
+    const voiceAttack = merged.voiceAttackMs ? excitationGain : 1;
+    const onsetClosure = merged.voiceAttackMs ? 2 + (closureExponent - 2) * voiceAttack : closureExponent;
+    const stringDrive = merged.voiceAttackMs ? 1 : excitationGain;
+    const stringFeedback = 0.70 + (strong ? 0.255 : 0.22) * Math.min(1, vo) * (1 - stopW);
     let sampleOut = 0.0;
     for (let sub = 0; sub < 2; sub++) {
       const periodTicks = wgSR / Math.max(70.0, f0 * (1.0 + 0.0148 * jitterScale * cycJit));
@@ -1788,7 +1880,7 @@ function synthKuda(text, opts = {}) {
           bern = 0.5 * (1.0 - Math.cos(Math.PI * ph / tp));
         } else {
           const u = (ph - tp) / Math.max(1e-6, te - tp);
-          bern = 1.0 - Math.pow(u, closureExponent);
+          bern = 1.0 - Math.pow(u, onsetClosure);
         }
         const chink = chinkAmp * Math.sin(Math.PI * ph / te);
         gp = bern + chink;
@@ -1798,7 +1890,7 @@ function synthKuda(text, opts = {}) {
       lpRet1 = (1.0 - aTa1) * gp + aTa1 * lpRet1;
       lpRet2 = (1.0 - aTa2) * lpRet1 + aTa2 * lpRet2;
       const pLoad = Math.tanh(L[0] * 1.3);
-      const uGlot = vo * pLung * (1.0 + jitterScale * cycShim) * lpRet2 * (1.0 - 0.08 * pLoad);
+      const uGlot = (0.12 + 0.88 * voiceAttack) * vo * pLung * (1.0 + jitterScale * cycShim) * lpRet2 * (1.0 - 0.08 * pLoad);
       const w = rng.uniform(-1.0, 1.0);
       const h1 = 0.72 * (hp1 + w - wPrev); wPrev = w; hp1 = h1;
       const h2 = 0.72 * (hp2 + h1 - hp1Prev); hp1Prev = h1; hp2 = h2;
@@ -1814,7 +1906,12 @@ function synthKuda(text, opts = {}) {
       const glotH = (1.0 - vo) * glotF * 1.50 * (0.72 * mLp3 + 0.28 * lpA2);
       const glotJet = (vo * pLung * openMod * breathMult * (asp * lpA2 * 0.44 + aspMid * mLp3 * 0.78) + glotH);
       const rg = rgClosed - rgOpenDrop * vo * Math.min(1.2, lpRet2);
-      Rn[0] = (uGlot + glotJet) + rg * L[0];
+      let flow = string ? string(uGlot, periodTicks, stringFeedback, stringDrive) : uGlot;
+      if (merged.lowBody) {
+        bodyLow += bodyAlpha * (flow - bodyLow);
+        flow += merged.lowBody * bodyLow;
+      }
+      Rn[0] = (flow + glotJet) + rg * L[0];
       const tw = rng.uniform(-1.0, 1.0);
       const sy1 = 0.67 * (sH1 + tw - sW0); sW0 = tw; sH1 = sy1;
       const sy2 = 0.67 * (sH2 + sy1 - sW1); sW1 = sy1; sH2 = sy2;
@@ -1994,6 +2091,37 @@ function synthKuda(text, opts = {}) {
       rawOut[i] *= gSm;
     }
   }
+  if (merged.smoothNasal || merged.softenStops) {
+    for (const ev of sc.events) {
+      const nasal = merged.smoothNasal && ev.c === "n" && (ev.v === "o" || ev.v === "e");
+      const stop = merged.softenStops && isToOrKi(ev);
+      if (!nasal && !stop) continue;
+      const start = Math.round(ev.a * SR), end = Math.min(N, Math.round(ev.e * SR));
+      const radius = Math.round(0.006 * SR);
+      const power = new Float64Array(end - start + 1);
+      for (let i = start; i < end; i++) power[i - start + 1] = power[i - start] + rawOut[i] ** 2;
+      const target = Math.sqrt(power[end - start] / Math.max(1, end - start));
+      let releaseLevel = 0, rounded = 0;
+      const releaseEnd = Math.round(ev.cEnd * SR);
+      const toneStep = -Math.expm1(-2 * Math.PI * 1450 / SR);
+      const riseStep = 1 / (0.035 * SR);
+      for (let i = start; i < end; i++) {
+        const left = Math.max(start, i - radius), right = Math.min(end, i + radius + 1);
+        const rms = Math.sqrt((power[right - start] - power[left - start]) / (right - left));
+        releaseLevel = Math.min(rms, releaseLevel + riseStep * (rms - releaseLevel));
+        const ceiling = stop ? Math.min(target, 0.18 * rms + 0.82 * releaseLevel) : target;
+        const gain = Math.max(stop ? 0.18 : 0.40, Math.min(stop ? 1 : 1.35, ceiling / Math.max(1e-9, rms)));
+        const mix = Math.min(1, (i - start) / (2 * radius), (end - i) / (2 * radius));
+        if (stop) {
+          const phase = Math.max(0, Math.min(1, (i - releaseEnd) / (0.085 * SR)));
+          const roundMix = mix * (1 - phase * phase * (3 - 2 * phase));
+          rounded += toneStep * (rawOut[i] - rounded);
+          rawOut[i] += 0.94 * roundMix * (rounded - rawOut[i]);
+        }
+        rawOut[i] *= 1 + mix * (gain - 1);
+      }
+    }
+  }
   const out44 = new Float32Array(N);
   let pk = 0, sq = 0;
   for (let i = 0; i < N; i++) { const a = Math.abs(rawOut[i]); if (a > pk) pk = a; sq += rawOut[i] * rawOut[i]; }
@@ -2010,13 +2138,13 @@ function synthKuda(text, opts = {}) {
   let samples = out44;
   if (srOut !== SR) {
     const src = srOut < SR ? applyAntiAliasLpf(out44, SR, srOut * 0.46) : out44;
-    const nOut = Math.max(1, Math.round(N * srOut / SR));
+    const nOut = Math.max(1, Math.round(out44.length * srOut / SR));
     samples = new Float32Array(nOut);
     const ratio = SR / srOut;
     for (let i = 0; i < nOut; i++) {
       const p = i * ratio;
-      const k0 = Math.min(N - 1, Math.floor(p)), f = p - k0;
-      samples[i] = src[k0] * (1 - f) + src[Math.min(N - 1, k0 + 1)] * f;
+      const k0 = Math.min(out44.length - 1, Math.floor(p)), f = p - k0;
+      samples[i] = src[k0] * (1 - f) + src[Math.min(out44.length - 1, k0 + 1)] * f;
     }
   }
   return { samples, sr: srOut, wav: encodeWav(samples, srOut) };
@@ -2039,7 +2167,7 @@ const rateVal = document.getElementById("rateVal");
 const sampleBtns = Array.from(document.querySelectorAll(".sample-btn"));
 const presetBtns = Array.from(document.querySelectorAll(".preset-btn"));
 
-const BREATH_PRESET_PCT = { kawaii: 30, amae: 42, genki: 26, clear: 18 };
+const BREATH_PRESET_PCT = { kawaii: 30, amae: 42, genki: 26, clear: 18, rich: 18, piano: 18, bari: 18, forte: 18, fortissimo: 18, mellow: 18, dolce: 18, felt: 18, velvet: 18, alto: 18, legato: 18, morbido: 18 };
 
 let curPreset = "kawaii";
 let curSeed = 2024;
