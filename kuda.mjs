@@ -1739,7 +1739,9 @@ export function synthKuda(text, opts = {}) {
       const power = new Float64Array(end - start + 1);
       for (let i = start; i < end; i++) power[i - start + 1] = power[i - start] + rawOut[i] ** 2;
       const target = Math.sqrt(power[end - start] / Math.max(1, end - start));
-      let releaseLevel = 0;
+      let releaseLevel = 0, rounded = 0;
+      const releaseEnd = Math.round(ev.cEnd * SR);
+      const toneStep = -Math.expm1(-2 * Math.PI * 1450 / SR);
       const riseStep = 1 / (0.035 * SR);
       for (let i = start; i < end; i++) {
         const left = Math.max(start, i - radius), right = Math.min(end, i + radius + 1);
@@ -1748,6 +1750,13 @@ export function synthKuda(text, opts = {}) {
         const ceiling = stop ? Math.min(target, 0.18 * rms + 0.82 * releaseLevel) : target;
         const gain = Math.max(stop ? 0.18 : 0.40, Math.min(stop ? 1 : 1.35, ceiling / Math.max(1e-9, rms)));
         const mix = Math.min(1, (i - start) / (2 * radius), (end - i) / (2 * radius));
+        if (stop) {
+          // Let the vowel regain its brightness gradually after the tongue opens.
+          const phase = Math.max(0, Math.min(1, (i - releaseEnd) / (0.085 * SR)));
+          const roundMix = mix * (1 - phase * phase * (3 - 2 * phase));
+          rounded += toneStep * (rawOut[i] - rounded);
+          rawOut[i] += 0.94 * roundMix * (rounded - rawOut[i]);
+        }
         rawOut[i] *= 1 + mix * (gain - 1);
       }
     }
