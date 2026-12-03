@@ -24,7 +24,7 @@
  * 動作環境:
  *   Node.js / ブラウザ両対応の完全1ファイル独立 ESM (外部 import ゼロ)。
  *   - ESM: `import { synthKuda } from "./kuda.mjs"; const { wav, samples, sr } = synthKuda("こんにちは");`
- *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce|felt|velvet] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
+ *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce|felt|velvet|alto] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
  */
 export const SR = 44100;
 const FP = 5.0;
@@ -211,13 +211,15 @@ const clear = {
 const piano = { ...clear, epiLen: 8, epiArea: 0.55, mpLen: 7, vowelContrast: 0.87, stringRing: true };
 const bari = { ...piano, coupledOctave: true };
 const forte = { ...bari, thirdTap: 0.09, closureSharpness: 3.4 };
+const felt = { ...forte, stringCutoffHz: 1800 };
 export const KUDA_PRESETS = {
   kawaii, clear,
   rich: { ...clear, epiLen: 8, epiArea: 0.55, mpLen: 7, vowelContrast: 0.87 },
   piano,
   bari,
   forte,
-  felt: { ...forte, stringCutoffHz: 1800 },
+  felt,
+  alto: { ...felt, lowBody: 3.0 },
   velvet: { ...forte, stringCutoffHz: 1000, tuneDampedString: true },
   mellow: { ...forte, pharynxScale: 1.55 },
   dolce: { ...forte, pharynxScale: 1.55, mouthScale: 1.55 },
@@ -1389,6 +1391,8 @@ export function synthKuda(text, opts = {}) {
   const nasalLoss = 0.9920;
   const wgSR = 2 * SR;
   const strong = merged.stringRing && merged.coupledOctave;
+  const bodyAlpha = -Math.expm1(-2 * Math.PI * 510 / wgSR);
+  let bodyLow = 0;
   const string = merged.stringRing ? glottalString(wgSR, strong ? 0.28 : 0.60, strong ? 0.30 : 0.14, strong, merged.thirdTap, merged.stringCutoffHz, merged.tuneDampedString) : null;
   const frameStepSamples = fpz * SR;
 
@@ -1493,7 +1497,11 @@ export function synthKuda(text, opts = {}) {
       const glotJet = (vo * pLung * openMod * breathMult * (asp * lpA2 * 0.44 + aspMid * mLp3 * 0.78) + glotH);
 
       const rg = rgClosed - rgOpenDrop * vo * Math.min(1.2, lpRet2);
-      const flow = string ? string(uGlot, periodTicks, stringFeedback) : uGlot;
+      let flow = string ? string(uGlot, periodTicks, stringFeedback) : uGlot;
+      if (merged.lowBody) {
+        bodyLow += bodyAlpha * (flow - bodyLow);
+        flow += merged.lowBody * bodyLow;
+      }
       Rn[0] = (flow + glotJet) + rg * L[0];
 
       // Calibrated young-female 16kHz-safe aerodynamic turbulence:
@@ -1726,14 +1734,14 @@ export function synthKuda(text, opts = {}) {
 
 
 // CLI entrypoint (Node.js only; completely skipped in browsers):
-// node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce|felt|velvet] [--sr 24000|44100] [--flat 305] -o out.wav "テキスト"
+// node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce|felt|velvet|alto] [--sr 24000|44100] [--flat 305] -o out.wav "テキスト"
 if (typeof process !== "undefined" && process.versions?.node && process.argv?.[1]) {
   const { pathToFileURL } = await import("node:url");
   if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const fs = await import("node:fs");
     const args = process.argv.slice(2);
     let outPath = "kuda_out.wav", preset = "kawaii", srOut = 24000, flatHz = null, seed = 2024, textParts = [], optsDone = false;
-    const usage = "使い方: node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce|felt|velvet] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav [--] \"テキスト\"";
+    const usage = "使い方: node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce|felt|velvet|alto] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav [--] \"テキスト\"";
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       if (optsDone || !a.startsWith("-") || a === "-") { textParts.push(a); continue; }
