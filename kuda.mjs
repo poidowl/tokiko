@@ -24,7 +24,7 @@
  * 動作環境:
  *   Node.js / ブラウザ両対応の完全1ファイル独立 ESM (外部 import ゼロ)。
  *   - ESM: `import { synthKuda } from "./kuda.mjs"; const { wav, samples, sr } = synthKuda("こんにちは");`
- *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce|felt|velvet|alto|legato] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
+ *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce|felt|velvet|alto|legato|morbido] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
  */
 export const SR = 44100;
 const FP = 5.0;
@@ -222,6 +222,7 @@ export const KUDA_PRESETS = {
   felt,
   alto,
   legato: { ...alto, stringAttackMs: 48 },
+  morbido: { ...alto, voiceAttackMs: 85 },
   velvet: { ...forte, stringCutoffHz: 1000, tuneDampedString: true },
   mellow: { ...forte, pharynxScale: 1.55 },
   dolce: { ...forte, pharynxScale: 1.55, mouthScale: 1.55 },
@@ -1396,7 +1397,8 @@ export function synthKuda(text, opts = {}) {
   const bodyAlpha = -Math.expm1(-2 * Math.PI * 510 / wgSR);
   let bodyLow = 0;
   const string = merged.stringRing ? glottalString(wgSR, strong ? 0.28 : 0.60, strong ? 0.30 : 0.14, strong, merged.thirdTap, merged.stringCutoffHz, merged.tuneDampedString) : null;
-  const attackStep = merged.stringAttackMs > 0 ? 1000 / (merged.stringAttackMs * SR) : 0;
+  const attackMs = merged.voiceAttackMs ?? merged.stringAttackMs;
+  const attackStep = attackMs > 0 ? 1000 / (attackMs * SR) : 0;
   let attackPhase = 0;
   const frameStepSamples = fpz * SR;
 
@@ -1451,6 +1453,9 @@ export function synthKuda(text, opts = {}) {
       attackPhase = voicedBool[f0Idx] ? Math.min(1, attackPhase + attackStep) : Math.max(0, attackPhase - 4 * attackStep);
       excitationGain = attackPhase * attackPhase * (3 - 2 * attackPhase);
     }
+    const voiceAttack = merged.voiceAttackMs ? excitationGain : 1;
+    const onsetClosure = merged.voiceAttackMs ? 2 + (closureExponent - 2) * voiceAttack : closureExponent;
+    const stringDrive = merged.voiceAttackMs ? 1 : excitationGain;
     const stringFeedback = 0.70 + (strong ? 0.255 : 0.22) * Math.min(1, vo) * (1 - stopW);
     let sampleOut = 0.0;
 
@@ -1475,7 +1480,7 @@ export function synthKuda(text, opts = {}) {
           bern = 0.5 * (1.0 - Math.cos(Math.PI * ph / tp));
         } else {
           const u = (ph - tp) / Math.max(1e-6, te - tp);
-          bern = 1.0 - Math.pow(u, closureExponent);
+          bern = 1.0 - Math.pow(u, onsetClosure);
         }
         const chink = chinkAmp * Math.sin(Math.PI * ph / te);
         gp = bern + chink;
@@ -1486,7 +1491,7 @@ export function synthKuda(text, opts = {}) {
       lpRet2 = (1.0 - aTa2) * lpRet1 + aTa2 * lpRet2;
 
       const pLoad = Math.tanh(L[0] * 1.3);
-      const uGlot = vo * pLung * (1.0 + jitterScale * cycShim) * lpRet2 * (1.0 - 0.08 * pLoad);
+      const uGlot = (0.12 + 0.88 * voiceAttack) * vo * pLung * (1.0 + jitterScale * cycShim) * lpRet2 * (1.0 - 0.08 * pLoad);
 
       const w = rng.uniform(-1.0, 1.0);
       const h1 = 0.72 * (hp1 + w - wPrev); wPrev = w; hp1 = h1;
@@ -1506,7 +1511,7 @@ export function synthKuda(text, opts = {}) {
       const glotJet = (vo * pLung * openMod * breathMult * (asp * lpA2 * 0.44 + aspMid * mLp3 * 0.78) + glotH);
 
       const rg = rgClosed - rgOpenDrop * vo * Math.min(1.2, lpRet2);
-      let flow = string ? string(uGlot, periodTicks, stringFeedback, excitationGain) : uGlot;
+      let flow = string ? string(uGlot, periodTicks, stringFeedback, stringDrive) : uGlot;
       if (merged.lowBody) {
         bodyLow += bodyAlpha * (flow - bodyLow);
         flow += merged.lowBody * bodyLow;
@@ -1743,14 +1748,14 @@ export function synthKuda(text, opts = {}) {
 
 
 // CLI entrypoint (Node.js only; completely skipped in browsers):
-// node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce|felt|velvet|alto|legato] [--sr 24000|44100] [--flat 305] -o out.wav "テキスト"
+// node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce|felt|velvet|alto|legato|morbido] [--sr 24000|44100] [--flat 305] -o out.wav "テキスト"
 if (typeof process !== "undefined" && process.versions?.node && process.argv?.[1]) {
   const { pathToFileURL } = await import("node:url");
   if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const fs = await import("node:fs");
     const args = process.argv.slice(2);
     let outPath = "kuda_out.wav", preset = "kawaii", srOut = 24000, flatHz = null, seed = 2024, textParts = [], optsDone = false;
-    const usage = "使い方: node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce|felt|velvet|alto|legato] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav [--] \"テキスト\"";
+    const usage = "使い方: node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce|felt|velvet|alto|legato|morbido] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav [--] \"テキスト\"";
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       if (optsDone || !a.startsWith("-") || a === "-") { textParts.push(a); continue; }
