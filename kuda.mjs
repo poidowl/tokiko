@@ -24,7 +24,7 @@
  * 動作環境:
  *   Node.js / ブラウザ両対応の完全1ファイル独立 ESM (外部 import ゼロ)。
  *   - ESM: `import { synthKuda } from "./kuda.mjs"; const { wav, samples, sr } = synthKuda("こんにちは");`
- *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
+ *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|clear-kawaii] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
  */
 export const SR = 44100;
 const FP = 5.0;
@@ -197,19 +197,20 @@ const SIN_J = 15;
 const PIR_J = 4;
 
 const kawaii = { hz: 296.0, smile: 0.54, rd_base: 1.40, rd_tail: 2.14, scoop: 1.54, asp: 0.044, aspMid: 0.178, rate: 1.00 };
+const clear = {
+  ...kawaii,
+  epiLen: 6, epiArea: 0.34, mpLen: 5, sinOnNasal: true,
+  wallLoss: 0.9995, cheekLoss: 0.9994, epiLoss: 0.9995, fleshYield: 0.052,
+  rgClosed: 0.948, rgOpenDrop: 0.135,
+  rd_base: 1.28, rd_tail: 1.96, oqFloor: 0.63,
+  closureSharpness: 2.35, returnTimeScale: 0.70,
+  chinkScale: 0.38, asp: 0.020, aspMid: 0.058,
+  jitterScale: 0.34, viscAlpha: 0.74, roomScale: 0.15,
+  vowelContrast: 1.06, clearArtic: true,
+};
 export const KUDA_PRESETS = {
-  kawaii,
-  clear: {
-    ...kawaii,
-    epiLen: 6, epiArea: 0.34, mpLen: 5, sinOnNasal: true,
-    wallLoss: 0.9995, cheekLoss: 0.9994, epiLoss: 0.9995, fleshYield: 0.052,
-    rgClosed: 0.948, rgOpenDrop: 0.135,
-    rd_base: 1.28, rd_tail: 1.96, oqFloor: 0.63,
-    closureSharpness: 2.35, returnTimeScale: 0.70,
-    chinkScale: 0.38, asp: 0.020, aspMid: 0.058,
-    jitterScale: 0.34, viscAlpha: 0.74, roomScale: 0.15,
-    vowelContrast: 1.06, clearArtic: true,
-  },
+  kawaii, clear,
+  "clear-kawaii": { ...clear, hz: 308, smile: 0.64, scoop: 3.1, rd_tail: 2.65, onsetSoftness: 0.55 },
   amae:   { hz: 286.0, smile: 0.48, rd_base: 1.54, rd_tail: 2.28, scoop: 1.68, asp: 0.050, aspMid: 0.195, rate: 1.08 },
   genki:  { hz: 306.0, smile: 0.60, rd_base: 1.38, rd_tail: 2.06, scoop: 1.35, asp: 0.044, aspMid: 0.182, rate: 0.95 },
 };
@@ -1100,6 +1101,10 @@ function buildScore(text, opts = {}) {
         const edge = Math.max(0, 1.0 - vU * 4.5) * 0.16 + (vU > 0.82 ? (vU - 0.82) / 0.18 * 0.18 : 0);
         sigh_tr[t] = sTail;
         rd_tr[t] = rd_base + (rd_tail - rd_base) * sTail + 0.18 * edge;
+        if (opts.onsetSoftness && ev.isPhraseStart) {
+          const onset = Math.max(0, 1 - (sec - ev.cEnd) / 0.050);
+          rd_tr[t] += opts.onsetSoftness * onset * onset;
+        }
 
         const afterVL = VOICELESS.has(ev.c);
         const afterSoftC = ev.c === "h" || ev.c === "f";
@@ -1669,14 +1674,14 @@ export function synthKuda(text, opts = {}) {
 
 
 // CLI entrypoint (Node.js only; completely skipped in browsers):
-// node kuda.mjs [--preset kawaii|amae|genki|clear] [--sr 24000|44100] [--flat 305] -o out.wav "テキスト"
+// node kuda.mjs [--preset kawaii|amae|genki|clear|clear-kawaii] [--sr 24000|44100] [--flat 305] -o out.wav "テキスト"
 if (typeof process !== "undefined" && process.versions?.node && process.argv?.[1]) {
   const { pathToFileURL } = await import("node:url");
   if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const fs = await import("node:fs");
     const args = process.argv.slice(2);
     let outPath = "kuda_out.wav", preset = "kawaii", srOut = 24000, flatHz = null, seed = 2024, textParts = [], optsDone = false;
-    const usage = "使い方: node kuda.mjs [--preset kawaii|amae|genki|clear] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav [--] \"テキスト\"";
+    const usage = "使い方: node kuda.mjs [--preset kawaii|amae|genki|clear|clear-kawaii] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav [--] \"テキスト\"";
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       if (optsDone || !a.startsWith("-") || a === "-") { textParts.push(a); continue; }
