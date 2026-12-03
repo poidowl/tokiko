@@ -11,7 +11,7 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 
 const VERSION = "v0.1.3";
 const PLAYER_REV = "v0.1.3-live1";
-const VERSION_NOTE = "20段の位相分散で声がなめらかに ＋ 約1.25倍速 ＋ CLIの不明オプションはエラーに・--seed追加";
+const VERSION_NOTE = "clear：透明声道共鳴（2.4cm喉頭管・2.0cm梨状窩・軟組織壁）＋子音純物理（両唇共調音・破擦閉鎖ゲート・軟口蓋円唇保持）";
 const PAGES_BASE = "https://poidowl.github.io/tokiko";
 const REPO_URL = "https://github.com/poidowl/tokiko";
 
@@ -399,6 +399,7 @@ const playerHtml = `<!DOCTYPE html>
   [data-preset="kawaii"].active { background: #ffa9bf; }
   [data-preset="amae"].active { background: #cab6f5; }
   [data-preset="genki"].active { background: #8addbd; }
+  [data-preset="clear"].active { background: #8ce4ff; }
   .knobs { border-radius: 12px; }
   :focus-visible { outline: 3px solid #614898; outline-offset: 1px; }
   @media (max-width: 380px) { .brand .tag { display:none; } }
@@ -466,6 +467,7 @@ const playerHtml = `<!DOCTYPE html>
       <button class="preset-btn active" type="button" data-preset="kawaii">kawaii</button>
       <button class="preset-btn" type="button" data-preset="amae">amae</button>
       <button class="preset-btn" type="button" data-preset="genki">genki</button>
+      <button class="preset-btn" type="button" data-preset="clear">clear</button>
     </div>
     <div class="tools-right">
       <button id="seedBtn" class="mini-btn" type="button" title="乱数シード切替">🎲 seed 2024</button>
@@ -522,7 +524,7 @@ const rateVal = document.getElementById("rateVal");
 const sampleBtns = Array.from(document.querySelectorAll(".sample-btn"));
 const presetBtns = Array.from(document.querySelectorAll(".preset-btn"));
 
-const BREATH_PRESET_PCT = { kawaii: 30, amae: 42, genki: 26 };
+const BREATH_PRESET_PCT = { kawaii: 30, amae: 42, genki: 26, clear: 18 };
 
 let curPreset = "kawaii";
 let curSeed = 2024;
@@ -836,14 +838,17 @@ function drawScope(progress) {
   const nasalY = Math.round(h * 0.33);
   const scaleH = Math.min(22, h * 0.145);
 
-  // Nasal branch (MN=23, branching at VEL_J=14 up and forward to nostrils)
-  const velX = tx0 + (14 / 30) * tw;
+  const mLast = Math.max(1, A.length - 1);
+  const vJ = sc.velJ || 14;
+  const pJ = sc.pirJ || 4;
+  // Nasal branch (MN=23, branching at velJ up and forward to nostrils)
+  const velX = tx0 + (vJ / mLast) * tw;
   const velAlpha = Math.min(1, vel / 1.4);
   ctx.beginPath();
-  ctx.moveTo(velX, mouthY - Math.sqrt(Math.max(0.05, A[14])) * scaleH * 0.45);
+  ctx.moveTo(velX, mouthY - Math.sqrt(Math.max(0.05, A[vJ])) * scaleH * 0.45);
   ctx.quadraticCurveTo(velX + tw * 0.08, nasalY - 10, tx1 - 4, nasalY - 5);
   ctx.lineTo(tx1 - 4, nasalY + 5);
-  ctx.quadraticCurveTo(velX + tw * 0.08, nasalY + 4, velX + 10, mouthY - Math.sqrt(Math.max(0.05, A[15])) * scaleH * 0.45);
+  ctx.quadraticCurveTo(velX + tw * 0.08, nasalY + 4, velX + 10, mouthY - Math.sqrt(Math.max(0.05, A[Math.min(mLast, vJ + 1)])) * scaleH * 0.45);
   ctx.closePath();
   ctx.fillStyle = "rgba(44, 165, 141, " + (0.07 + 0.38 * velAlpha).toFixed(3) + ")";
   ctx.fill();
@@ -851,7 +856,7 @@ function drawScope(progress) {
   ctx.lineWidth = 1.1;
   ctx.stroke();
 
-  // Sinus closed side-branch stub at SIN_J=15 attached cleanly to nasal roof
+  // Sinus closed side-branch stub attached cleanly to nasal roof
   const sinX = velX + tw * 0.14;
   const sinY = nasalY - 7;
   ctx.strokeStyle = "rgba(44, 165, 141, " + (0.35 + 0.45 * velAlpha).toFixed(3) + ")";
@@ -860,25 +865,25 @@ function drawScope(progress) {
   ctx.lineTo(sinX - 5, sinY - 10);
   ctx.stroke();
 
-  // Piriform fossa stub at PIR_J=4 attached cleanly to pharyngeal wall
-  const pirX = tx0 + (4 / 30) * tw;
-  const pirY = mouthY + Math.sqrt(Math.max(0.02, A[4])) * scaleH * 0.56;
+  // Piriform fossa stub at pirJ attached cleanly to pharyngeal wall
+  const pirX = tx0 + (pJ / mLast) * tw;
+  const pirY = mouthY + Math.sqrt(Math.max(0.02, A[pJ])) * scaleH * 0.56;
   ctx.strokeStyle = "rgba(217, 155, 56, 0.55)";
   ctx.beginPath();
   ctx.moveTo(pirX, pirY);
-  ctx.lineTo(pirX - 4, pirY + 10);
+  ctx.lineTo(pirX - 4, pirY + (pJ > 4 ? 13 : 10));
   ctx.stroke();
 
-  // Oral main vocal tract (M=31 sections, radius ~ sqrt(Area))
+  // Oral main vocal tract (M=31 or 33 sections, radius ~ sqrt(Area))
   ctx.beginPath();
-  for (let j = 0; j < 31; j++) {
-    const x = tx0 + (j / 30) * tw;
+  for (let j = 0; j <= mLast; j++) {
+    const x = tx0 + (j / mLast) * tw;
     const r = Math.sqrt(Math.max(0.02, A[j])) * scaleH * 0.56;
     if (j === 0) ctx.moveTo(x, mouthY - r);
     else ctx.lineTo(x, mouthY - r);
   }
-  for (let j = 30; j >= 0; j--) {
-    const x = tx0 + (j / 30) * tw;
+  for (let j = mLast; j >= 0; j--) {
+    const x = tx0 + (j / mLast) * tw;
     const r = Math.sqrt(Math.max(0.02, A[j])) * scaleH * 0.56;
     ctx.lineTo(x, mouthY + r);
   }
@@ -899,7 +904,7 @@ function drawScope(progress) {
 
   // Turbulence dipole indicator at fJ
   if (fric > 0.12 && fJ > 4) {
-    const fx = tx0 + (Math.min(30, fJ) / 30) * tw;
+    const fx = tx0 + (Math.min(mLast, fJ) / mLast) * tw;
     ctx.fillStyle = "rgba(44, 165, 141, " + Math.min(0.9, fric * 0.75).toFixed(3) + ")";
     ctx.beginPath();
     ctx.arc(fx, mouthY, 3 + Math.min(7, fric * 5.5), 0, Math.PI * 2);
@@ -914,7 +919,7 @@ function drawScope(progress) {
   ctx.fillText("唇", tx1 - 12, h - 6);
   elTractHud.textContent = progress >= 0
     ? ("声道管 · F0 " + Math.round(f0) + "Hz" + (vel > 0.4 ? " · 鼻" : fric > 0.25 ? " · 乱流" : ""))
-    : "声道管 M=31+23+10+3";
+    : ("声道管 M=" + A.length + "+23+10+" + ((KUDA_PRESETS[curPreset] && KUDA_PRESETS[curPreset].mpLen) || 3));
 
   // --- RIGHT TOP: Waveform + Playhead ---
   const rx0 = splitX + 10, rw = Math.max(24, w - rx0 - 10);

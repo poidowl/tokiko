@@ -33,8 +33,10 @@
 | **梨状窩（りじょうか）側枝** | 若年女性の浅い梨状窩 `MP = 3`（`PIR_J = 4` で分岐、4–5 kHz 帯の反共振谷を形成） | Dang & Honda (1997) |
 | **声門流（LF モデル ＋ Rd 制御）** | 2 段指数リターン相 `ta1` / `ta2`、全体波形パラメータ `rd`（`rd_base` / `rd_tail`）→ `oq`, `rkp`, `tp`, `ta1` | Fant, Liljencrants & Lin (1985); Fant (1995) |
 | **女性声質の息漏れ・後部声門間隙** | 後部間隙気流 `chinkAmp`、3 極温息フィルタ `asp` / `aspMid`、語尾息抜け `sigh` | Klatt & Klatt (1990) |
-| **喉頭管カラー ＋ 音源–声道相互作用** | 軟粘膜喉頭管 `j = 0..3`（`epiLoss`）、声道反射圧フィードバック `pLoad = Math.tanh(L[0] * 1.3)` | Titze & Story (1997) |
+| **喉頭管カラー ＋ 音源–声道相互作用** | 軟粘膜喉頭管（`kawaii`: 4段 / `clear`: 6段 2.4 cm による 3 kHz 帯リング共鳴）、声道反射圧 `pLoad` | Titze & Story (1997) |
+| **周波数依存の軟組織壁インピーダンス** | 受動 RC 壁アドミタンス `fleshPhar` / `fleshOral`（低域 `F1` 箱鳴り制振 ＋ 高域 `F2–F3` 剛体壁共鳴） | Ishizaka, French & Flanagan (1975) |
 | **口唇・鼻孔の放射インピーダンス** | 等価半径 `aLip = Math.sqrt(lipArea / Math.PI)`、遮断周波数 `fRad`、放射利得 `lipGain = Math.sqrt(lipArea / 3.0)` | Flanagan (1972) |
+| **両唇音の舌背先行共調音・破擦音開口流量ゲート** | `isPureLab`（唇閉鎖中の舌背母音先行）、`openGate`（閉鎖中の歯擦平滑逆漏れ遮断）、後舌軟口蓋音の円唇保持 | Öhman (1966); Stevens (1998) |
 | **空力ダイポール乱流・調音結合** | 4 系統独立乱流（`sibAlvF`, `sibPalF`, `broadF`, `burstDrive`）、舌下前腔 `sibPalCav`、軟口蓋前後の共調音 `velA` / `vel` / `velF` | Stevens (1998) |
 | **ゼロリンギング・アンチエイリアシング LPF** | `applyAntiAliasLpf`：4 次 Linkwitz-Riley LPF（`Q = 1/√2` 双二次フィルタ 2 段縦続、24 dB/oct @ 24 kHz 出力時） | Linkwitz (1976) |
 
@@ -67,6 +69,7 @@
 ### C. 音響音声学・子音調音（Acoustic Phonetics & Consonants）
 
 9. **Stevens, K. N. (1998).** *Acoustic Phonetics*. MIT Press, Cambridge, MA.
+9b. **Öhman, S. E. G. (1966).** "Coarticulation in VCV utterances: Spectrographic measurements." *Journal of the Acoustical Society of America*, 39(1), 151–168.
    - 狭窄部での空力乱流（ダイポール音源）、破裂音リリース時の口腔内圧解放と VOT、硬口蓋歯擦音における舌下前腔（sublingual cavity：`sibPalCav`）、後続母音による軟口蓋閉鎖位置の共調音（`velA` / `vel` / `velF`）など、子音生成全般の物理的裏付けです。
 
 ### D. DSP フィルタ設計（Digital Signal Processing）
