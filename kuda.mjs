@@ -24,7 +24,7 @@
  * 動作環境:
  *   Node.js / ブラウザ両対応の完全1ファイル独立 ESM (外部 import ゼロ)。
  *   - ESM: `import { synthKuda } from "./kuda.mjs"; const { wav, samples, sr } = synthKuda("こんにちは");`
- *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
+ *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
  */
 export const SR = 44100;
 const FP = 5.0;
@@ -208,10 +208,12 @@ const clear = {
   jitterScale: 0.34, viscAlpha: 0.74, roomScale: 0.15,
   vowelContrast: 1.06, clearArtic: true,
 };
+const piano = { ...clear, epiLen: 8, epiArea: 0.55, mpLen: 7, vowelContrast: 0.87, stringRing: true };
 export const KUDA_PRESETS = {
   kawaii, clear,
   rich: { ...clear, epiLen: 8, epiArea: 0.55, mpLen: 7, vowelContrast: 0.87 },
-  piano: { ...clear, epiLen: 8, epiArea: 0.55, mpLen: 7, vowelContrast: 0.87, stringRing: true },
+  piano,
+  bari: { ...piano, octaveString: true },
   amae:   { hz: 286.0, smile: 0.48, rd_base: 1.54, rd_tail: 2.28, scoop: 1.68, asp: 0.050, aspMid: 0.195, rate: 1.08 },
   genki:  { hz: 306.0, smile: 0.60, rd_base: 1.38, rd_tail: 2.06, scoop: 1.35, asp: 0.044, aspMid: 0.182, rate: 0.95 },
 };
@@ -1276,7 +1278,7 @@ function applyAntiAliasLpf(buf, srIn, cutoffHz) {
 
 // A pitch-following string feeds the tract at the glottis, so its harmonics
 // acquire the same changing vowel resonances as the direct excitation.
-function glottalString(sampleRate) {
+function glottalString(sampleRate, direct = 0.60, drive = 0.14) {
   const line = new Float64Array(Math.ceil(sampleRate / 70) + 3);
   let write = 0, last = 0;
   return (flow, period, feedback) => {
@@ -1284,10 +1286,10 @@ function glottalString(sampleRate) {
     const a = Math.floor(read);
     const tap = line[a] + (read - a) * (line[(a + 1) % line.length] - line[a]);
     const vibration = 0.85 * tap + 0.15 * last;
-    line[write] = 0.14 * flow + feedback * vibration;
+    line[write] = drive * flow + feedback * vibration;
     write = (write + 1) % line.length;
     last = tap;
-    return 0.60 * flow + vibration;
+    return direct * flow + vibration;
   };
 }
 
@@ -1354,7 +1356,9 @@ export function synthKuda(text, opts = {}) {
 
   const nasalLoss = 0.9920;
   const wgSR = 2 * SR;
-  const string = merged.stringRing ? glottalString(wgSR) : null;
+  const strong = merged.stringRing && merged.octaveString;
+  const string = merged.stringRing ? glottalString(wgSR, strong ? 0.28 : 0.60, strong ? 0.24 : 0.14) : null;
+  const octave = strong ? glottalString(wgSR, 0, 0.30) : null;
   const frameStepSamples = fpz * SR;
 
   for (let i = 0; i < N; i++) {
@@ -1403,7 +1407,7 @@ export function synthKuda(text, opts = {}) {
     const acSinus = 0.18;
     const velGate = Math.min(1.0, velA / 0.12);
 
-    const stringFeedback = 0.70 + 0.22 * Math.min(1, vo) * (1 - stopW);
+    const stringFeedback = 0.70 + (strong ? 0.255 : 0.22) * Math.min(1, vo) * (1 - stopW);
     let sampleOut = 0.0;
 
     for (let sub = 0; sub < 2; sub++) {
@@ -1458,7 +1462,8 @@ export function synthKuda(text, opts = {}) {
       const glotJet = (vo * pLung * openMod * breathMult * (asp * lpA2 * 0.44 + aspMid * mLp3 * 0.78) + glotH);
 
       const rg = rgClosed - rgOpenDrop * vo * Math.min(1.2, lpRet2);
-      const flow = string ? string(uGlot, periodTicks, stringFeedback) : uGlot;
+      let flow = string ? string(uGlot, periodTicks, stringFeedback) : uGlot;
+      if (octave) flow += octave(uGlot, periodTicks * 0.5, stringFeedback);
       Rn[0] = (flow + glotJet) + rg * L[0];
 
       // Calibrated young-female 16kHz-safe aerodynamic turbulence:
@@ -1691,14 +1696,14 @@ export function synthKuda(text, opts = {}) {
 
 
 // CLI entrypoint (Node.js only; completely skipped in browsers):
-// node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano] [--sr 24000|44100] [--flat 305] -o out.wav "テキスト"
+// node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari] [--sr 24000|44100] [--flat 305] -o out.wav "テキスト"
 if (typeof process !== "undefined" && process.versions?.node && process.argv?.[1]) {
   const { pathToFileURL } = await import("node:url");
   if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const fs = await import("node:fs");
     const args = process.argv.slice(2);
     let outPath = "kuda_out.wav", preset = "kawaii", srOut = 24000, flatHz = null, seed = 2024, textParts = [], optsDone = false;
-    const usage = "使い方: node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav [--] \"テキスト\"";
+    const usage = "使い方: node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav [--] \"テキスト\"";
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       if (optsDone || !a.startsWith("-") || a === "-") { textParts.push(a); continue; }
