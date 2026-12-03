@@ -24,7 +24,7 @@
  * 動作環境:
  *   Node.js / ブラウザ両対応の完全1ファイル独立 ESM (外部 import ゼロ)。
  *   - ESM: `import { synthKuda } from "./kuda.mjs"; const { wav, samples, sr } = synthKuda("こんにちは");`
- *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
+ *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
  */
 export const SR = 44100;
 const FP = 5.0;
@@ -210,12 +210,15 @@ const clear = {
 };
 const piano = { ...clear, epiLen: 8, epiArea: 0.55, mpLen: 7, vowelContrast: 0.87, stringRing: true };
 const bari = { ...piano, coupledOctave: true };
+const forte = { ...bari, thirdTap: 0.09, closureSharpness: 3.4 };
 export const KUDA_PRESETS = {
   kawaii, clear,
   rich: { ...clear, epiLen: 8, epiArea: 0.55, mpLen: 7, vowelContrast: 0.87 },
   piano,
   bari,
-  forte: { ...bari, thirdTap: 0.09, closureSharpness: 3.4 },
+  forte,
+  mellow: { ...forte, pharynxScale: 1.55 },
+  dolce: { ...forte, pharynxScale: 1.55, mouthScale: 1.55 },
   fortissimo: { ...bari, thirdTap: 0.23, closureSharpness: 5.0 },
   amae:   { hz: 286.0, smile: 0.48, rd_base: 1.54, rd_tail: 2.28, scoop: 1.68, asp: 0.050, aspMid: 0.195, rate: 1.08 },
   genki:  { hz: 306.0, smile: 0.60, rd_base: 1.38, rd_tail: 2.06, scoop: 1.35, asp: 0.044, aspMid: 0.182, rate: 0.95 },
@@ -534,7 +537,7 @@ function decodeMora(m) {
   return { kind: "CV", c, v, pal: false };
 }
 
-export function buildVowelArea(v, smile = 0.52, contrast = 1, epiLen = 4, epiArea = 0.33) {
+export function buildVowelArea(v, smile = 0.52, contrast = 1, epiLen = 4, epiArea = 0.33, pharynxScale = 1, mouthScale = 1) {
   const extraEpi = epiLen - 4;
   const M_cur = M + extraEpi;
   const A = new Float64Array(M_cur);
@@ -564,6 +567,9 @@ export function buildVowelArea(v, smile = 0.52, contrast = 1, epiLen = 4, epiAre
         a = 2.35;
       }
       if (contrast !== 1 && v) a = 2.35 * Math.pow(a / 2.35, contrast);
+      if (v && pharynxScale !== 1) a *= 1 + (pharynxScale - 1) * g(j, 10.5, 3.2);
+      // Leave the rounded lip opening itself intact for /u/ and /o/.
+      if (v && mouthScale !== 1) a *= 1 + (mouthScale - 1) * g(j, 25.5, 2.4) * Math.min(1, (M - 1 - j) / 3);
     }
     A[jFull] = Math.max(0.22, a);
   }
@@ -735,7 +741,7 @@ function buildScore(text, opts = {}) {
   const chinkScale = opts.chinkScale ?? 1.0;
   const clearArtic = Boolean(opts.clearArtic);
   const VAREA = {};
-  for (const v of ["a", "i", "u", "e", "o", ""]) VAREA[v] = buildVowelArea(v, smile, opts.vowelContrast, epiLen, opts.epiArea ?? 0.33);
+  for (const v of ["a", "i", "u", "e", "o", ""]) VAREA[v] = buildVowelArea(v, smile, opts.vowelContrast, epiLen, opts.epiArea ?? 0.33, opts.pharynxScale, opts.mouthScale);
   const CPOST = buildConsPostures(epiLen, (opts.epiArea ?? 0.33) + 0.03, clearArtic);
 
   const A_tr = Array.from({ length: n }, () => new Float64Array(M_cur));
@@ -1711,14 +1717,14 @@ export function synthKuda(text, opts = {}) {
 
 
 // CLI entrypoint (Node.js only; completely skipped in browsers):
-// node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo] [--sr 24000|44100] [--flat 305] -o out.wav "テキスト"
+// node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce] [--sr 24000|44100] [--flat 305] -o out.wav "テキスト"
 if (typeof process !== "undefined" && process.versions?.node && process.argv?.[1]) {
   const { pathToFileURL } = await import("node:url");
   if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const fs = await import("node:fs");
     const args = process.argv.slice(2);
     let outPath = "kuda_out.wav", preset = "kawaii", srOut = 24000, flatHz = null, seed = 2024, textParts = [], optsDone = false;
-    const usage = "使い方: node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav [--] \"テキスト\"";
+    const usage = "使い方: node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav [--] \"テキスト\"";
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       if (optsDone || !a.startsWith("-") || a === "-") { textParts.push(a); continue; }
