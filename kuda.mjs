@@ -24,7 +24,7 @@
  * 動作環境:
  *   Node.js / ブラウザ両対応の完全1ファイル独立 ESM (外部 import ゼロ)。
  *   - ESM: `import { synthKuda } from "./kuda.mjs"; const { wav, samples, sr } = synthKuda("こんにちは");`
- *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
+ *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce|felt] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
  */
 export const SR = 44100;
 const FP = 5.0;
@@ -217,6 +217,7 @@ export const KUDA_PRESETS = {
   piano,
   bari,
   forte,
+  felt: { ...forte, stringCutoffHz: 1800 },
   mellow: { ...forte, pharynxScale: 1.55 },
   dolce: { ...forte, pharynxScale: 1.55, mouthScale: 1.55 },
   fortissimo: { ...bari, thirdTap: 0.23, closureSharpness: 5.0 },
@@ -1287,9 +1288,10 @@ function applyAntiAliasLpf(buf, srIn, cutoffHz) {
 
 // A pitch-following string feeds the tract at the glottis, so its harmonics
 // acquire the same changing vowel resonances as the direct excitation.
-function glottalString(sampleRate, direct = 0.60, drive = 0.14, coupledOctave = false, thirdTap = 0) {
+function glottalString(sampleRate, direct = 0.60, drive = 0.14, coupledOctave = false, thirdTap = 0, cutoffHz = 0) {
   const line = new Float64Array(Math.ceil(sampleRate / 70) + 3);
-  let write = 0, last = 0;
+  const damping = cutoffHz > 0 ? -Math.expm1(-2 * Math.PI * cutoffHz / sampleRate) : 1;
+  let write = 0, last = 0, damped = 0;
   return (flow, period, feedback) => {
     const read = (write + line.length - Math.max(2, period * 0.996)) % line.length;
     const a = Math.floor(read);
@@ -1308,7 +1310,11 @@ function glottalString(sampleRate, direct = 0.60, drive = 0.14, coupledOctave = 
       const thirdReturn = line[j] + (third - j) * (line[(j + 1) % line.length] - line[j]);
       returning += thirdTap * (thirdReturn - tap);
     }
-    const vibration = 0.85 * returning + 0.15 * last;
+    let vibration = 0.85 * returning + 0.15 * last;
+    if (damping < 1) {
+      damped += damping * (vibration - damped);
+      vibration = damped;
+    }
     line[write] = drive * flow + feedback * vibration;
     write = (write + 1) % line.length;
     last = returning;
@@ -1380,7 +1386,7 @@ export function synthKuda(text, opts = {}) {
   const nasalLoss = 0.9920;
   const wgSR = 2 * SR;
   const strong = merged.stringRing && merged.coupledOctave;
-  const string = merged.stringRing ? glottalString(wgSR, strong ? 0.28 : 0.60, strong ? 0.30 : 0.14, strong, merged.thirdTap) : null;
+  const string = merged.stringRing ? glottalString(wgSR, strong ? 0.28 : 0.60, strong ? 0.30 : 0.14, strong, merged.thirdTap, merged.stringCutoffHz) : null;
   const frameStepSamples = fpz * SR;
 
   for (let i = 0; i < N; i++) {
@@ -1717,14 +1723,14 @@ export function synthKuda(text, opts = {}) {
 
 
 // CLI entrypoint (Node.js only; completely skipped in browsers):
-// node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce] [--sr 24000|44100] [--flat 305] -o out.wav "テキスト"
+// node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce|felt] [--sr 24000|44100] [--flat 305] -o out.wav "テキスト"
 if (typeof process !== "undefined" && process.versions?.node && process.argv?.[1]) {
   const { pathToFileURL } = await import("node:url");
   if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const fs = await import("node:fs");
     const args = process.argv.slice(2);
     let outPath = "kuda_out.wav", preset = "kawaii", srOut = 24000, flatHz = null, seed = 2024, textParts = [], optsDone = false;
-    const usage = "使い方: node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav [--] \"テキスト\"";
+    const usage = "使い方: node kuda.mjs [--preset kawaii|amae|genki|clear|rich|piano|bari|forte|fortissimo|mellow|dolce|felt] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav [--] \"テキスト\"";
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       if (optsDone || !a.startsWith("-") || a === "-") { textParts.push(a); continue; }

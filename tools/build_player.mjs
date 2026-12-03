@@ -476,6 +476,7 @@ const playerHtml = `<!DOCTYPE html>
       <button class="preset-btn" type="button" data-preset="fortissimo">fortissimo</button>
       <button class="preset-btn" type="button" data-preset="mellow">mellow</button>
       <button class="preset-btn" type="button" data-preset="dolce">dolce</button>
+      <button class="preset-btn" type="button" data-preset="felt">felt</button>
     </div>
     <div class="tools-right">
       <button id="seedBtn" class="mini-btn" type="button" title="乱数シード切替">🎲 seed 2024</button>
@@ -532,7 +533,7 @@ const rateVal = document.getElementById("rateVal");
 const sampleBtns = Array.from(document.querySelectorAll(".sample-btn"));
 const presetBtns = Array.from(document.querySelectorAll(".preset-btn"));
 
-const BREATH_PRESET_PCT = { kawaii: 30, amae: 42, genki: 26, clear: 18, rich: 18, piano: 18, bari: 18, forte: 18, fortissimo: 18, mellow: 18, dolce: 18 };
+const BREATH_PRESET_PCT = { kawaii: 30, amae: 42, genki: 26, clear: 18, rich: 18, piano: 18, bari: 18, forte: 18, fortissimo: 18, mellow: 18, dolce: 18, felt: 18 };
 
 let curPreset = "kawaii";
 let curSeed = 2024;
