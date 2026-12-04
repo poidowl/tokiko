@@ -9,9 +9,9 @@ const ROOT = path.resolve(HERE, "..");
 const OUT_DIR = process.argv[2] ? path.resolve(process.argv[2]) : ROOT;
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-const VERSION = "v0.2.0";
-const PLAYER_REV = "v0.2.0-carbon-neon";
-const VERSION_NOTE = "Carbon v0.2.0：2次系分離調音(critDamp2)・藤崎モデル抑揚・肺気量と文間吸気・歌声ポルタメント（後段AP/AGCゼロ）";
+const VERSION = "v0.2.1";
+const PLAYER_REV = "v0.2.1-carbon-neon";
+const VERSION_NOTE = "Carbon v0.2.1：藤崎F0基音アンカーと気管・咽頭壁・胸骨共鳴による豊かな低域胴鳴り復元（2次系分離調音・文間吸気・AP/AGCゼロ）";
 const PAGES_BASE = "https://poidowl.github.io/tokiko";
 const REPO_URL = "https://github.com/poidowl/tokiko";
 
