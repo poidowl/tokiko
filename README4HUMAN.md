@@ -18,6 +18,16 @@
 
 もともとは [poidowl/tsukinami](https://github.com/poidowl/tsukinami)（`kuda` ブランチ）で 5 極カスケード IIR フォルマント合成の限界を超えるために生まれ、単体の **仮想発声器官（Virtual Vocal Organ）** として `poidowl/tokiko` に独立させました。
 
+### 声プリセット
+
+| 公開名 | パラメータ |
+| --- | --- |
+| `Carbon` | メインの声。旧 `clear` と同一（`clearArtic: true`、喉頭管 6 段）。API / CLI の既定 |
+| `Neon` | 旧 `kawaii` と同一（喉頭管 4 段） |
+| `Astra` | 予約名。独立パラメータは未定（TBD）。`KUDA_PRESETS.Astra` は `Carbon` そのもの（コピーではない）。デモでは選択不可 |
+
+`synthKuda(text, { preset })` は旧名 `clear`・`kawaii`・`amae`・`genki` も解決します（`KUDA_PRESET_LEGACY`）。`amae` と `genki` の数値は変えていません。デモのボタンは `Carbon` と `Neon` だけです。
+
 ---
 
 ## 物理モデルと `kuda.mjs` コードの対応表
@@ -34,7 +44,7 @@
 | **声門流（LF モデル ＋ Rd 制御）** | 2 段指数リターン相 `ta1` / `ta2`、全体波形パラメータ `rd`（`rd_base` / `rd_tail`）→ `oq`, `rkp`, `tp`, `ta1` | Fant, Liljencrants & Lin (1985); Fant (1995) |
 | **女性声質の息漏れ・後部声門間隙** | 後部間隙気流 `chinkAmp`、3 極温息フィルタ `asp` / `aspMid`、語尾息抜け `sigh` | Klatt & Klatt (1990) |
 | **周期記憶粘膜波導波管 ＋ 声門下胸声 ＋ ソフト起声** | 声道入口手前の `mucosalRing`（`0.996 T0` + `2F0`/`3F0` 結合）、声門下気管共鳴 `chestBody`（`510 Hz`）、声帯内転ランプ `voiceAttackMs`（`74 ms`） | Ishizaka & Flanagan (1972); Titze (1988); Lulich (2010) |
-| **円錐ホーン喉頭管カラー ＋ 音源–声道相互作用** | 軟粘膜喉頭管（`kawaii`: 4段 / `clear`: 6段 2.4 cm ＋ 出口円錐フレア `epiFlare` による 3 kHz 帯リング共鳴と `F70` 過剰谷の抑制）、声道反射圧 `pLoad` | Titze & Story (1997); Dang & Honda (1997) |
+| **円錐ホーン喉頭管カラー ＋ 音源–声道相互作用** | 軟粘膜喉頭管（`Neon`: 4段 / `Carbon`: 6段 2.4 cm ＋ 出口円錐フレア `epiFlare` による 3 kHz 帯リング共鳴と `F70` 過剰谷の抑制）、声道反射圧 `pLoad` | Titze & Story (1997); Dang & Honda (1997) |
 | **138 Hz 胸壁動圧放射 ＋ C¹ ベル調音軌道 ＋ 3D 胸郭頭蓋回折** | 声門下ベルヌーイ動圧駆動の胸壁共鳴 `thoraxRad`、2段畳み込み `C¹` 調音軌道、狭搾粘性損失 `orificeVisc`、振幅 0 dB 不変の `195–5600 Hz` 20段オールパス位相分散 `AP_CLR` | Sundberg (1987); Flanagan (1972) |
 | **周波数依存の軟組織壁インピーダンス** | 受動 RC 壁アドミタンス `fleshPhar` / `fleshOral`（低域 `F1` 箱鳴り制振 ＋ 高域 `F2–F3` 剛体壁共鳴） | Ishizaka, French & Flanagan (1975) |
 | **口唇・鼻孔の放射インピーダンス** | 等価半径 `aLip = Math.sqrt(lipArea / Math.PI)`、遮断周波数 `fRad`、放射利得 `lipGain = Math.sqrt(lipArea / 3.0)` | Flanagan (1972) |
@@ -60,7 +70,7 @@
 4. **Fant, G., Liljencrants, J., & Lin, Q. (1985).** "A four-parameter model of glottal flow." *STL-QPSR (Speech Transmission Laboratory Quarterly Progress and Status Report)*, 26(4), 1–13.
    - 声門閉鎖時の急峻さと指数的リターン相をパラメータ化した LF モデルの原典。`kuda.mjs` の声門パルス形状（`tp`, `te`, `ta1` / `ta2`）の基礎です。
 5. **Fant, G. (1995).** "The LF-model revisited. Transformations and frequency domain analysis." *STL-QPSR*, 36(2–3), 119–156.
-   - LF モデルの各パラメータを単一の声質形状パラメータ `Rd` に統合した定式化。プリセット（`kawaii` / `amae` / `genki`）の `rd_base` / `rd_tail` から `oq`, `rkp`, `ta1` への写像に使っています。
+   - LF モデルの各パラメータを単一の声質形状パラメータ `Rd` に統合した定式化。プリセット（`Carbon` / `Neon`、互換用の `kawaii` / `amae` / `genki`）の `rd_base` / `rd_tail` から `oq`, `rkp`, `ta1` への写像に使っています。
 6. **Klatt, D. H., & Klatt, L. C. (1990).** "Analysis, synthesis, and perception of voice quality variations among female and male talkers." *Journal of the Acoustical Society of America*, 87(2), 820–857.
    - 女性話者に特徴的な後部声門間隙（posterior glottal chink）からの漏れ気流と吸気性ノイズ・高域傾斜を分析した古典的研究。`chinkAmp`、3 極温息フィルタ（`asp`, `aspMid`）、語尾の息抜け（`sigh`）の設計根拠です。
 6b. **Ishizaka, K., & Flanagan, J. L. (1972).** "Synthesis of voiced sounds from a two-mass model of the vocal cords." *Bell System Technical Journal*, 51(6), 1233–1268.
