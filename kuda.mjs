@@ -24,7 +24,9 @@
  * 動作環境:
  *   Node.js / ブラウザ両対応の完全1ファイル独立 ESM (外部 import ゼロ)。
  *   - ESM: `import { synthKuda } from "./kuda.mjs"; const { wav, samples, sr } = synthKuda("こんにちは");`
- *   - CLI: `node kuda.mjs [--preset kawaii|amae|genki|clear] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
+ *   - CLI: `node kuda.mjs [--preset Carbon|Neon] [--sr 24000|44100] [--flat Hz] [--seed N] -o out.wav "テキスト"`
+ *     既定は Carbon（旧 clear・メインの声）。Neon は旧 kawaii。Astra は予約名（TBD・独立パラメータなし、Carbon の別名）。
+ *     旧名 clear|kawaii|amae|genki も synthKuda({preset}) と --preset で有効（デモには出さない）。
  */
 export const SR = 44100;
 const FP = 5.0;
@@ -203,29 +205,50 @@ const VEL_J = 14;
 const SIN_J = 15;
 const PIR_J = 4;
 
-const kawaii = { hz: 296.0, smile: 0.54, rd_base: 1.40, rd_tail: 2.14, scoop: 1.54, asp: 0.044, aspMid: 0.178, rate: 1.00 };
-export const KUDA_PRESETS = {
-  kawaii,
-  clear: {
-    ...kawaii,
-    epiLen: 6, epiArea: 0.20, epiFlare: 0.26, pharOpen: 1.66, mpLen: 5, sinOnNasal: true,
-    wallLoss: 0.9996, cheekLoss: 0.9995, epiLoss: 0.9997, orificeVisc: 0.010,
-    fleshYield: 0.110, neckRad: 0.066, thoraxRad: 0.021,
-    rgClosed: 0.954, rgOpenDrop: 0.140,
-    rd_base: 1.36, rd_tail: 2.02, oqFloor: 0.64,
-    closureSharpness: 1.76, returnTimeScale: 0.77,
-    chinkScale: 0.27, asp: 0.024, aspMid: 0.068, syncAsp: true,
-    jitterScale: 0.22, epiSway: 0.028,
-    accentLung: 0.225, agcDepth: 0.00,
-    mucosalRing: true, mucosalDetune: 1.000, mucosalDirect: 0.70, mucosalDrive: 0.18, mucosalFb: 0.14,
-    mucosalCutoffHz: 2450, mucosalOctave: 0.08, mucosalThird: 0.055, mucosalAttackMs: 46,
-    chestBody: 0.82, voiceAttackMs: 74,
-    viscAlpha: 0.91, roomScale: 0.05,
-    vowelContrast: 1.02, clearArtic: true,
-  },
-  amae:   { hz: 286.0, smile: 0.48, rd_base: 1.54, rd_tail: 2.28, scoop: 1.68, asp: 0.050, aspMid: 0.195, rate: 1.08 },
-  genki:  { hz: 306.0, smile: 0.60, rd_base: 1.38, rd_tail: 2.06, scoop: 1.35, asp: 0.044, aspMid: 0.182, rate: 0.95 },
+const neon = { hz: 296.0, smile: 0.54, rd_base: 1.40, rd_tail: 2.14, scoop: 1.54, asp: 0.044, aspMid: 0.178, rate: 1.00 };
+// Carbon is the main voice. Same parameter values as the former "clear" preset (clear v0.1.9).
+const carbon = {
+  ...neon,
+  epiLen: 6, epiArea: 0.20, epiFlare: 0.26, pharOpen: 1.66, mpLen: 5, sinOnNasal: true,
+  wallLoss: 0.9996, cheekLoss: 0.9995, epiLoss: 0.9997, orificeVisc: 0.010,
+  fleshYield: 0.110, neckRad: 0.066, thoraxRad: 0.021,
+  rgClosed: 0.954, rgOpenDrop: 0.140,
+  rd_base: 1.36, rd_tail: 2.02, oqFloor: 0.64,
+  closureSharpness: 1.76, returnTimeScale: 0.77,
+  chinkScale: 0.27, asp: 0.024, aspMid: 0.068, syncAsp: true,
+  jitterScale: 0.22, epiSway: 0.028,
+  accentLung: 0.225, agcDepth: 0.00,
+  mucosalRing: true, mucosalDetune: 1.000, mucosalDirect: 0.70, mucosalDrive: 0.18, mucosalFb: 0.14,
+  mucosalCutoffHz: 2450, mucosalOctave: 0.08, mucosalThird: 0.055, mucosalAttackMs: 46,
+  chestBody: 0.82, voiceAttackMs: 74,
+  viscAlpha: 0.91, roomScale: 0.05,
+  vowelContrast: 1.02, clearArtic: true,
 };
+const amae = { hz: 286.0, smile: 0.48, rd_base: 1.54, rd_tail: 2.28, scoop: 1.68, asp: 0.050, aspMid: 0.195, rate: 1.08 };
+const genki = { hz: 306.0, smile: 0.60, rd_base: 1.38, rd_tail: 2.06, scoop: 1.35, asp: 0.044, aspMid: 0.182, rate: 0.95 };
+
+// Public names. Astra is reserved: no parameters of its own (TBD). It is the Carbon
+// object, not a copy, so it cannot drift into a second voice by accident.
+export const KUDA_PRESETS = {
+  Carbon: carbon,
+  Neon: neon,
+  Astra: carbon,
+};
+// Old names still accepted by synthKuda(text, {preset}) and the CLI. Hidden from the demo.
+export const KUDA_PRESET_LEGACY = {
+  clear: carbon,
+  kawaii: neon,
+  amae,
+  genki,
+};
+
+function resolveKudaPreset(name) {
+  if (typeof name === "string" && name !== "") {
+    if (Object.prototype.hasOwnProperty.call(KUDA_PRESETS, name)) return KUDA_PRESETS[name];
+    if (Object.prototype.hasOwnProperty.call(KUDA_PRESET_LEGACY, name)) return KUDA_PRESET_LEGACY[name];
+  }
+  return KUDA_PRESETS.Carbon;
+}
 
 const K2V = {};
 for (const [row, cons] of [
@@ -1473,7 +1496,7 @@ function getClosureLut(expVal) {
 }
 
 const CANONICAL_OPTS = {
-  preset: "kawaii", hz: 296.0, flatHz: null, smile: 0.54, rd_base: 1.40, rd_tail: 2.14, scoop: 1.54,
+  preset: "Carbon", hz: 296.0, flatHz: null, smile: 0.54, rd_base: 1.40, rd_tail: 2.14, scoop: 1.54,
   asp: 0.044, aspMid: 0.178, rate: 1.00, seed: 2024, srOut: 24000, bernS: 3.58,
   epiLen: 4, epiArea: 0.33, pharOpen: 1.0, epiFlare: 0.0, mpLen: MP, thoraxRad: 0.0, sinOnNasal: false,
   wallLoss: 0.9980, cheekLoss: 0.9970, epiLoss: 0.9982,
@@ -2126,7 +2149,7 @@ function resampleLinear(src, N, srOut) {
 }
 
 export function synthKuda(text, opts = {}) {
-  const presetObj = KUDA_PRESETS[opts.preset || "kawaii"] || KUDA_PRESETS.kawaii;
+  const presetObj = resolveKudaPreset(opts.preset);
   const merged = Object.assign({}, CANONICAL_OPTS, presetObj, opts);
   const srOut = merged.srOut;
   const closureExponent = merged.bernS * merged.closureSharpness;
@@ -2214,7 +2237,7 @@ export function synthKuda(text, opts = {}) {
 export function warmKuda() {
   if (warmKuda._done) return;
   warmKuda._done = true;
-  for (const wp of ["kawaii", "clear"]) {
+  for (const wp of ["Carbon", "Neon"]) {
     const m = Object.assign({}, CANONICAL_OPTS, KUDA_PRESETS[wp]);
     const baseSc = buildScore("しゃん", m);
     const len = Math.min(baseSc.n, 16);
@@ -2253,7 +2276,7 @@ if (typeof process !== "undefined" && process.versions?.node && process.argv?.[1
     const fs = await import("node:fs");
     const args = process.argv.slice(2);
     let outPath = "out.wav";
-    let preset = "kawaii";
+    let preset = "Carbon";
     let srOut = 24000;
     let seed = 2024;
     let f0Base = undefined;
@@ -2266,8 +2289,10 @@ if (typeof process !== "undefined" && process.versions?.node && process.argv?.[1
       } else if (a === "-p" || a === "--preset") {
         if (i + 1 >= args.length) { console.error("Missing value for " + a); process.exit(1); }
         preset = args[++i];
-        if (!KUDA_PRESETS[preset]) {
-          console.error(`Unknown preset: ${preset} (expected: ${Object.keys(KUDA_PRESETS).join(", ")})`);
+        const known = Object.prototype.hasOwnProperty.call(KUDA_PRESETS, preset)
+          || Object.prototype.hasOwnProperty.call(KUDA_PRESET_LEGACY, preset);
+        if (!known) {
+          console.error(`Unknown preset: ${preset} (expected: ${Object.keys(KUDA_PRESETS).join(", ")}; legacy: ${Object.keys(KUDA_PRESET_LEGACY).join(", ")})`);
           process.exit(1);
         }
       } else if (a === "--sr") {
@@ -2280,7 +2305,8 @@ if (typeof process !== "undefined" && process.versions?.node && process.argv?.[1
         if (i + 1 >= args.length) { console.error("Missing value for --f0"); process.exit(1); }
         f0Base = Number(args[++i]);
       } else if (a === "-h" || a === "--help") {
-        console.log("Usage: node kuda.mjs [--preset kawaii|clear|amae|genki] [-o out.wav] [--sr 24000] [--seed 2024] [--f0 Hz] <text>");
+        console.log("Usage: node kuda.mjs [--preset Carbon|Neon] [-o out.wav] [--sr 24000] [--seed 2024] [--f0 Hz] <text>");
+        console.log("  Default: Carbon (main voice). Astra is reserved (TBD) and aliases Carbon. Legacy: clear, kawaii, amae, genki.");
         process.exit(0);
       } else if (a.startsWith("-")) {
         console.error(`Unknown option: ${a}`);
