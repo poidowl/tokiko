@@ -208,16 +208,16 @@ export const KUDA_PRESETS = {
   kawaii,
   clear: {
     ...kawaii,
-    epiLen: 6, epiArea: 0.30, pharOpen: 1.35, mpLen: 5, sinOnNasal: true,
-    wallLoss: 0.9996, cheekLoss: 0.9995, epiLoss: 0.9996,
-    fleshYield: 0.095, neckRad: 0.072,
+    epiLen: 6, epiArea: 0.29, epiFlare: 0.59, pharOpen: 1.35, mpLen: 6, sinOnNasal: true,
+    wallLoss: 0.9996, cheekLoss: 0.9995, epiLoss: 0.9996, orificeVisc: 0.010,
+    fleshYield: 0.095, neckRad: 0.072, thoraxRad: 0.019,
     rgClosed: 0.958, rgOpenDrop: 0.145,
     rd_base: 1.24, rd_tail: 1.92, oqFloor: 0.61,
-    closureSharpness: 2.46, returnTimeScale: 0.67,
+    closureSharpness: 2.26, returnTimeScale: 0.67,
     chinkScale: 0.24, asp: 0.013, aspMid: 0.030, syncAsp: true,
     jitterScale: 0.24, epiSway: 0.026,
-    accentLung: 0.098, agcDepth: 0.10,
-    mucosalRing: true, mucosalDirect: 0.50, mucosalDrive: 0.24, mucosalFb: 0.265,
+    accentLung: 0.110, agcDepth: 0.10,
+    mucosalRing: true, mucosalDetune: 0.996, mucosalDirect: 0.50, mucosalDrive: 0.24, mucosalFb: 0.265,
     mucosalCutoffHz: 2350, mucosalOctave: 0.12, mucosalThird: 0.085, mucosalAttackMs: 46,
     chestBody: 1.52, voiceAttackMs: 74,
     viscAlpha: 0.79, roomScale: 0.05,
@@ -540,7 +540,7 @@ function decodeMora(m) {
   return { kind: "CV", c, v, pal: false };
 }
 
-export function buildVowelArea(v, smile = 0.52, contrast = 1, epiLen = 4, epiArea = 0.33, pharOpen = 1) {
+export function buildVowelArea(v, smile = 0.52, contrast = 1, epiLen = 4, epiArea = 0.33, pharOpen = 1, epiFlare = 0) {
   const extraEpi = epiLen - 4;
   const M_cur = M + extraEpi;
   const A = new Float64Array(M_cur);
@@ -550,8 +550,10 @@ export function buildVowelArea(v, smile = 0.52, contrast = 1, epiLen = 4, epiAre
   for (let jFull = 0; jFull < M_cur; jFull++) {
     let a = 2.40;
     if (jFull < epiLen) {
-      const je = (epiLen === 4) ? jFull : (3.0 * jFull / Math.max(1, epiLen - 1));
-      a = (epiArea + 0.054 * je) * epiScale;
+      const uEpi = jFull / Math.max(1, epiLen - 1);
+      const je = (epiLen === 4) ? jFull : (3.0 * uEpi);
+      const flare = epiFlare > 0 && uEpi > 0.55 ? (1.0 + epiFlare * Math.pow((uEpi - 0.55) / 0.45, 1.7)) : 1.0;
+      a = (epiArea + 0.054 * je) * epiScale * flare;
     } else if (jFull === epiLen) {
       a = 1.82 * (0.62 + 0.38 * epiScale);
     } else {
@@ -743,7 +745,7 @@ function buildScore(text, opts = {}) {
   const chinkScale = opts.chinkScale ?? 1.0;
   const clearArtic = Boolean(opts.clearArtic);
   const VAREA = {};
-  for (const v of ["a", "i", "u", "e", "o", ""]) VAREA[v] = buildVowelArea(v, smile, opts.vowelContrast, epiLen, opts.epiArea ?? 0.33, opts.pharOpen ?? 1);
+  for (const v of ["a", "i", "u", "e", "o", ""]) VAREA[v] = buildVowelArea(v, smile, opts.vowelContrast, epiLen, opts.epiArea ?? 0.33, opts.pharOpen ?? 1, opts.epiFlare ?? 0);
   const CPOST = buildConsPostures(epiLen, (opts.epiArea ?? 0.33) + 0.03, clearArtic);
 
   const A_tr = Array.from({ length: n }, () => new Float64Array(M_cur));
@@ -867,7 +869,7 @@ function buildScore(text, opts = {}) {
   }
 
   for (let j = 0; j < M_cur; j++) {
-    const sm = smooth1(rawA[j], 18);
+    const sm = clearArtic ? smooth1(smooth1(rawA[j], 24), 18) : smooth1(rawA[j], 18);
     const jRef = Math.max(0, j - extraEpi);
     for (let t = 0; t < n; t++) {
       const sec = t * fpz;
@@ -927,7 +929,7 @@ function buildScore(text, opts = {}) {
       consMinA[npl][t] = 0.010;
       if (npl === "alv") lipPart_tr[t] = 0.8;
       rd_tr[t] = rd_base + 0.14;
-      pLung_tr[t] *= 1.14;
+      pLung_tr[t] *= (clearArtic ? 0.94 : 1.14);
       continue;
     }
 
@@ -980,13 +982,13 @@ function buildScore(text, opts = {}) {
             : (rel < vdWait ? 0.34 : (0.34 + 0.66 * Math.min(1.0, (rel - vdWait) / (1.0 - vdWait))));
           if (!isVL || rel > vlStart) voicedBool[t] = true;
           // Heavy tongue dorsum (velar) peels off slower than nimble tongue tip (alveolar), creating compact velar burst & locus!
-          const relRate = (clearArtic && isVel) ? 1.28 : 1.85;
+          const relRate = clearArtic ? (isVel ? 1.12 : 1.10) : 1.85;
           consAmt[pl][t] = Math.max(0.0, 1.0 - relRate * rel);
-          consMinA[pl][t] = (clearArtic && isVel) ? (0.12 + 0.52 * rel) : (0.18 + 0.68 * rel);
+          consMinA[pl][t] = clearArtic ? (isVel ? (0.10 + 0.46 * rel) : (0.12 + 0.48 * rel)) : (0.18 + 0.68 * rel);
           const bEnv = Math.sin(Math.PI * Math.min(1.0, rel * (clearArtic && isVel ? 1.02 : 1.18)));
           if (pl === "lab") {
             lipPart_tr[t] = Math.min(0.70, rel * 1.18);
-            labPop_tr[t] = (clearArtic ? (isVL ? 0.52 : 0.38) : 0.44) * bEnv;
+            labPop_tr[t] = (clearArtic ? (isVL ? 0.32 : 0.24) : 0.44) * bEnv;
             if (isVL && rel < vlStart) glotFric_tr[t] = 0.38 * bEnv;
           } else {
             const bAmp = isVL ? (pl === "alv" ? 0.96 : (clearArtic ? 0.82 : 0.70)) : (pl === "alv" ? 0.86 : (clearArtic ? 0.74 : 0.56));
@@ -1063,14 +1065,14 @@ function buildScore(text, opts = {}) {
           fricJ_tr[t] = CONS_LOC[pl].inj;
         }
       } else if (mn === "nas") {
-        const soft = ev.isPhraseStart ? (0.35 + 0.65 * Math.min(1, (sec - ev.a) / 0.024)) : 1.0;
+        const soft = ev.isPhraseStart ? (clearArtic ? (0.28 + 0.72 * Math.min(1, (sec - ev.a) / 0.045)) : (0.35 + 0.65 * Math.min(1, (sec - ev.a) / 0.024))) : 1.0;
         vo_tr[t] = 0.84 * soft;
         voicedBool[t] = true;
         vel_tr[t] = 1.85;
         consAmt[pl][t] = 1.0;
         consMinA[pl][t] = 0.010;
         rd_tr[t] = rd_base + 0.14;
-        pLung_tr[t] *= 1.14 * soft;
+        pLung_tr[t] *= (clearArtic ? 0.94 : 1.14) * soft;
       } else if (mn === "tap") {
         const flap = Math.sin(Math.PI * u);
         const soft = ev.isPhraseStart ? (0.35 + 0.65 * Math.min(1, (sec - ev.a) / 0.022)) : 1.0;
@@ -1100,8 +1102,8 @@ function buildScore(text, opts = {}) {
         rd_tr[t] = 2.25;
       } else {
         const bareStart = ev.isPhraseStart && !ev.c;
-        const softOn = bareStart ? (0.30 + 0.70 * Math.min(1.0, (sec - ev.a) / 0.022)) : 1.0;
-        vo_tr[t] = bareStart ? Math.min(1.0, 0.35 + 0.65 * ((sec - ev.a) / 0.020)) : 1.0;
+        const softOn = bareStart ? (clearArtic ? (0.20 + 0.80 * Math.sin(0.5 * Math.PI * Math.min(1.0, (sec - ev.a) / 0.052))) : (0.30 + 0.70 * Math.min(1.0, (sec - ev.a) / 0.022))) : 1.0;
+        vo_tr[t] = bareStart ? Math.min(1.0, clearArtic ? (0.25 + 0.75 * ((sec - ev.a) / 0.046)) : (0.35 + 0.65 * ((sec - ev.a) / 0.020))) : 1.0;
         voicedBool[t] = true;
         const longEnd = ev.isUttEnd || (ev.isPhraseEnd && ev.pLen >= 2);
         let sTail = 0.0;
@@ -1120,8 +1122,18 @@ function buildScore(text, opts = {}) {
         const afterVL = VOICELESS.has(ev.c);
         const afterSoftC = ev.c === "h" || ev.c === "f";
         const afterGlide = ev.c === "w" || ev.c === "y";
-        const onsetRamp = afterSoftC ? Math.min(1.0, 0.45 + 1.45 * vU) : (afterVL ? Math.min(1.0, 0.66 + 1.40 * vU) : (afterGlide && ev.isPhraseStart ? Math.min(0.92, 0.72 + 0.35 * vU) : Math.min(1.0, 0.90 + 0.30 * vU)));
-        const nucShape = Math.sin(Math.PI * Math.pow(Math.max(0, Math.min(1, vU)), 0.80));
+        let onsetRamp, nucShape;
+        if (clearArtic) {
+          const sCurve = (span) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1.0, Math.max(0.0, vU / span)));
+          onsetRamp = afterSoftC ? (0.42 + 0.58 * sCurve(0.68))
+            : afterVL ? (0.50 + 0.50 * sCurve(0.65))
+            : ev.c ? (0.62 + 0.38 * sCurve(0.62))
+            : (0.78 + 0.22 * sCurve(0.55));
+          nucShape = Math.sin(Math.PI * Math.max(0.0, Math.min(1.0, vU)));
+        } else {
+          onsetRamp = afterSoftC ? Math.min(1.0, 0.45 + 1.45 * vU) : (afterVL ? Math.min(1.0, 0.66 + 1.40 * vU) : (afterGlide && ev.isPhraseStart ? Math.min(0.92, 0.72 + 0.35 * vU) : Math.min(1.0, 0.90 + 0.30 * vU)));
+          nucShape = Math.sin(Math.PI * Math.pow(Math.max(0, Math.min(1, vU)), 0.80));
+        }
         pLung_tr[t] *= softOn * onsetRamp * (0.87 + 0.19 * nucShape) * (V_PLUNG[ev.v] || 1.06);
 
         if (ev.v === "a") {
@@ -1156,13 +1168,33 @@ function buildScore(text, opts = {}) {
   }
 
   for (const pl of consKeys) {
-    const smAmt = smooth1(consAmt[pl], 10);
+    let minTrack = consMinA[pl];
+    if (clearArtic) {
+      const filledMin = new Float64Array(n);
+      for (let t = 0; t < n; t++) {
+        if (consAmt[pl][t] > 0.001) {
+          filledMin[t] = minTrack[t];
+        } else {
+          let best = 0.12;
+          for (let d = 1; d <= 10; d++) {
+            if (t - d >= 0 && consAmt[pl][t - d] > 0.001) { best = minTrack[t - d]; break; }
+            if (t + d < n && consAmt[pl][t + d] > 0.001) { best = minTrack[t + d]; break; }
+          }
+          filledMin[t] = best;
+        }
+      }
+      minTrack = smooth1(filledMin, 20);
+    }
+    const smWin = clearArtic ? ((pl === "lab" || pl === "alv") ? 32 : 24) : 10;
+    const smAmt = clearArtic ? smooth1(smooth1(consAmt[pl], smWin), 16) : smooth1(consAmt[pl], 10);
     const loc = CONS_LOC[pl];
     const locC = loc.c + extraEpi;
     for (let t = 0; t < n; t++) {
-      const a = smAmt[t];
+      // Preserve tight occlusion during voiceless stop/affricate hold (`stop_tr[t] > 0.5 && consAmt[pl][t] > 0.9`) while making releases genuinely smooth!
+      const rawA_t = consAmt[pl][t];
+      const a = (clearArtic && stop_tr[t] > 0.5 && rawA_t > 0.85) ? Math.max(smAmt[t], 0.98) : smAmt[t];
       if (a <= 0.005) continue;
-      const targetMin = consMinA[pl][t];
+      const targetMin = (clearArtic && stop_tr[t] > 0.5 && rawA_t > 0.85) ? consMinA[pl][t] : minTrack[t];
       for (let j = 5 + extraEpi; j < M_cur; j++) {
         const g = Math.exp(-0.5 * Math.pow((j - locC) / loc.w, 2));
         const w = Math.min(1.0, a * g);
@@ -1171,11 +1203,11 @@ function buildScore(text, opts = {}) {
     }
   }
 
-  const velSm = smooth1(Array.from(vel_tr), 16);
-  const voSm = smooth1(Array.from(vo_tr), 12);
+  const velSm = clearArtic ? smooth1(smooth1(Array.from(vel_tr), 22), 18) : smooth1(Array.from(vel_tr), 16);
+  const voSm = clearArtic ? smooth1(smooth1(Array.from(vo_tr), 22), 16) : smooth1(Array.from(vo_tr), 12);
   const rdSm = smooth1(Array.from(rd_tr), 26);
   const chinkSm = smooth1(Array.from(chink_tr), 26);
-  const pLungSm = smooth1(Array.from(pLung_tr), 16);
+  const pLungSm = clearArtic ? smooth1(smooth1(Array.from(pLung_tr), 28), 22) : smooth1(Array.from(pLung_tr), 16);
   // Nearest-neighbor fill for fricJ_tr so smooth 46ms sibilant ramps always inject at the exact constriction!
   {
     const filled = new Int32Array(fricJ_tr);
@@ -1237,7 +1269,7 @@ function buildScore(text, opts = {}) {
   {
     const rngF0 = makeRng(seed + 7919);
     const microSt = new Array(n).fill(0.0);
-    let cf0 = 0.0, mu1 = 0.0, mu2 = 0.0;
+    let cf0 = 0.0, mu1 = 0.0, mu2 = 0.0, ctDrift = 0.0, vibPhase = 0.4, vHold = 0.0, lastV = "";
     const decay = Math.exp(-fpz / 0.030);
     for (let t = 0; t < n; t++) {
       const vNow = voicedBool[t] ? 1 : 0;
@@ -1254,7 +1286,18 @@ function buildScore(text, opts = {}) {
       const g = (rngF0.random() + rngF0.random() + rngF0.random() - 1.5) * 0.82;
       const muNew = 0.80 * mu1 - 0.28 * mu2 + 0.31 * g;
       mu2 = mu1; mu1 = muNew;
-      const microVib = 0.40 * Math.sin(2 * Math.PI * 5.6 * sec + 0.4) + mu1;
+      let microVib;
+      if (clearArtic) {
+        const curV = ev?.v || lastV;
+        if (vNow && curV === lastV && (!ev?.c || sec >= ev.cEnd)) vHold += fpz;
+        else { vHold = 0.0; lastV = curV; }
+        ctDrift = 0.96 * ctDrift + 0.09 * mu1;
+        const vibBloom = Math.max(0.0, Math.min(1.0, (vHold - 0.130) / 0.180));
+        vibPhase += 2.0 * Math.PI * (5.3 + 0.7 * ctDrift) * fpz;
+        microVib = 0.24 * vibBloom * Math.sin(vibPhase) + 0.85 * mu1 + 0.95 * ctDrift;
+      } else {
+        microVib = 0.40 * Math.sin(2 * Math.PI * 5.6 * sec + 0.4) + mu1;
+      }
       const scLift = scoop * scoopSm[t];
       microSt[t] = cf0 + microVib + scLift;
     }
@@ -1324,6 +1367,7 @@ const EXP_NEG_LUT = new Float64Array(EXP_N + 2);
 for (let i = 0; i <= EXP_N + 1; i++) EXP_NEG_LUT[i] = Math.exp(-i / EXP_SCALE);
 
 const AP_B0 = new Float64Array(20), AP_B1 = new Float64Array(20);
+const AP_CLR_B0 = new Float64Array(20), AP_CLR_B1 = new Float64Array(20);
 for (let s = 0; s < 20; s++) {
   const fc = 650.0 * Math.pow(5800.0 / 650.0, s / 19.0);
   const Q = 1.5 + 0.6 * (((s * 7) % 5) / 4.0);
@@ -1332,6 +1376,14 @@ for (let s = 0; s < 20; s++) {
   const a0 = 1.0 + alpha;
   AP_B0[s] = (1.0 - alpha) / a0;
   AP_B1[s] = (-2.0 * Math.cos(w0)) / a0;
+
+  const fcC = 195.0 * Math.pow(5600.0 / 195.0, s / 19.0);
+  const QC = s < 8 ? (2.22 + 0.48 * (s % 3)) : (1.55 + 0.6 * (((s * 7) % 5) / 4.0));
+  const w0C = 2.0 * Math.PI * fcC / SR;
+  const alC = Math.sin(w0C) / (2.0 * QC);
+  const a0C = 1.0 + alC;
+  AP_CLR_B0[s] = (1.0 - alC) / a0C;
+  AP_CLR_B1[s] = (-2.0 * Math.cos(w0C)) / a0C;
 }
 
 const NASAL_A = new Float64Array(MN);
@@ -1358,14 +1410,14 @@ function getClosureLut(expVal) {
 const CANONICAL_OPTS = {
   preset: "kawaii", hz: 296.0, flatHz: null, smile: 0.54, rd_base: 1.40, rd_tail: 2.14, scoop: 1.54,
   asp: 0.044, aspMid: 0.178, rate: 1.00, seed: 2024, srOut: 24000, bernS: 3.58,
-  epiLen: 4, epiArea: 0.33, pharOpen: 1.0, mpLen: MP, sinOnNasal: false,
+  epiLen: 4, epiArea: 0.33, pharOpen: 1.0, epiFlare: 0.0, mpLen: MP, thoraxRad: 0.0, sinOnNasal: false,
   wallLoss: 0.9980, cheekLoss: 0.9970, epiLoss: 0.9982,
   fleshYield: 0.0, neckRad: 0.0, rgClosed: 0.920, rgOpenDrop: 0.130, oqFloor: 0.66,
   closureSharpness: 1.0, returnTimeScale: 1.0, chinkScale: 1.0, syncAsp: false,
   jitterScale: 1.0, epiSway: 0.0, accentLung: 0.0, agcDepth: 0.26,
   mucosalRing: false, mucosalDirect: 0.50, mucosalDrive: 0.24, mucosalFb: 0.265,
-  mucosalCutoffHz: 2350.0, mucosalOctave: 0.12, mucosalThird: 0.085, mucosalAttackMs: 46.0,
-  chestBody: 0.0, voiceAttackMs: 0.0, viscAlpha: 0.50, roomScale: 1.0,
+  mucosalDetune: 1.0, mucosalCutoffHz: 2350.0, mucosalOctave: 0.12, mucosalThird: 0.085, mucosalAttackMs: 46.0,
+  chestBody: 0.0, voiceAttackMs: 0.0, orificeVisc: 0.0, viscAlpha: 0.50, roomScale: 1.0,
   vowelContrast: 1.0, clearArtic: false, _score: null,
 };
 
@@ -1387,7 +1439,7 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
   const syncAsp = cfg[14] > 0.5, sinOnNasal = cfg[15] > 0.5, mpLen = cfg[16] | 0;
   const mucosalRing = cfg[17] > 0.5, mucosalDirect = cfg[18], mucosalDrive = cfg[19], mucosalFb = cfg[20];
   const mucosalCutoffHz = cfg[21], mucosalOctave = cfg[22], mucosalThird = cfg[23], mucosalAttackMs = cfg[24];
-  const chestBody = cfg[25], voiceAttackMs = cfg[26];
+  const chestBody = cfg[25], voiceAttackMs = cfg[26], orificeVisc = cfg[27], mucosalDetune = cfg[28], thoraxRad = cfg[29];
 
   let R = new Float64Array(M_cur), L = new Float64Array(M_cur);
   let Rn = new Float64Array(M_cur), Ln = new Float64Array(M_cur);
@@ -1409,7 +1461,7 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
   const A = new Float64Array(M_cur);
   const dA = new Float64Array(M_cur);
   const k = new Float64Array(M_cur - 1), cycR = new Float64Array(10);
-  const kBase = new Float64Array(M_cur - 1);
+  const kBase = new Float64Array(M_cur - 1), secLoss = new Float64Array(M_cur);
   const dk = new Float64Array(M_cur - 1);
 
   let ph = 0.0, lpRet1 = 0.0, lpRet2 = 0.0;
@@ -1422,6 +1474,11 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
   let pH1 = 0.0, pH2 = 0.0, pH3 = 0.0, pW0 = 0.0, pW1 = 0.0, pW2 = 0.0, pL1 = 0.0, pL2 = 0.0;
   let bHp = 0.0, bWPrev = 0.0, bLp1 = 0.0, bLp2 = 0.0;
   let wallLp1 = 0.0, wallLp2 = 0.0;
+  let thxY1 = 0.0, thxY2 = 0.0;
+  const thxW0 = 2.0 * Math.PI * 138.0 / (2 * SR);
+  const thxR = Math.exp(-thxW0 / 2.4);
+  const thxA1 = 2.0 * thxR * Math.cos(thxW0), thxA2 = -thxR * thxR;
+  const thxGain = (1.0 - thxR) * Math.sqrt(1.0 - 2.0 * thxR * Math.cos(2.0 * thxW0) + thxR * thxR);
   let fleshPhar = 0.0, fleshOral = 0.0, fleshSubPh = 0.0, fleshSubOr = 0.0;
 
   const nasalLoss = 0.9920;
@@ -1507,9 +1564,20 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
       fJ = fricJ_tr[f0Idx];
     }
 
-    if (sharpTract) {
+    if (sharpTract || orificeVisc > 0.0) {
       for (let j = 0; j < M_cur; j++) A[j] = AFlat[rowOff + j] + dA[j] * frac;
-      for (let j = 0; j < M_cur - 1; j++) k[j] = (A[j] - A[j + 1]) / (A[j] + A[j + 1]);
+      if (sharpTract) {
+        for (let j = 0; j < M_cur - 1; j++) k[j] = (A[j] - A[j + 1]) / (A[j] + A[j + 1]);
+      } else {
+        for (let j = 0; j < M_cur - 1; j++) k[j] = kBase[j] + dk[j] * frac;
+      }
+      if (orificeVisc > 0.0) {
+        for (let j = pirJ + 1; j < M_cur - 1; j++) {
+          const baseL = (j < jSplitPhar || j > jSplitOral) ? wallLoss : cheekLoss;
+          const amin = A[j] < A[j + 1] ? A[j] : A[j + 1];
+          secLoss[j] = amin < 0.75 ? (baseL * (1.0 - orificeVisc * (0.75 - amin) / (amin + 0.10))) : baseL;
+        }
+      }
     } else {
       A[pirJ] = AFlat[rowOff + pirJ] + dA[pirJ] * frac;
       A[pirJ + 1] = AFlat[rowOff + pirJ + 1] + dA[pirJ + 1] * frac;
@@ -1662,7 +1730,7 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
       let srcFlow = uGlot + glotJet;
       if (mucosalRing) {
         const f0Clamp = f0 > 70.0 ? f0 : 70.0;
-        let targetD1 = (wgSR / f0Clamp) * 0.996 - mucFilterDelay;
+        let targetD1 = (wgSR / f0Clamp) * mucosalDetune - mucFilterDelay;
         if (targetD1 < 8.0) targetD1 = 8.0; else if (targetD1 > 4000.0) targetD1 = 4000.0;
         mucDelaySm = mucDelaySm > 0.0 ? (mucDelaySm + 0.008 * (targetD1 - mucDelaySm)) : targetD1;
         const d1 = mucDelaySm;
@@ -1733,15 +1801,24 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
         pirIdx++;
         if (pirIdx === pirDelayLen) pirIdx = 0;
       }
-      for (let j = pirJ + 1; j < jSplitPhar; j++) {
-        const wS = k[j] * (R[j] - L[j + 1]);
-        Rn[j + 1] = (R[j] + wS) * wallLoss;
-        Ln[j] = (L[j + 1] + wS) * wallLoss;
-      }
-      for (let j = jSplitPhar; j < velJ; j++) {
-        const wS = k[j] * (R[j] - L[j + 1]);
-        Rn[j + 1] = (R[j] + wS) * cheekLoss;
-        Ln[j] = (L[j + 1] + wS) * cheekLoss;
+      if (orificeVisc > 0.0) {
+        for (let j = pirJ + 1; j < velJ; j++) {
+          const wS = k[j] * (R[j] - L[j + 1]);
+          const sL = secLoss[j];
+          Rn[j + 1] = (R[j] + wS) * sL;
+          Ln[j] = (L[j + 1] + wS) * sL;
+        }
+      } else {
+        for (let j = pirJ + 1; j < jSplitPhar; j++) {
+          const wS = k[j] * (R[j] - L[j + 1]);
+          Rn[j + 1] = (R[j] + wS) * wallLoss;
+          Ln[j] = (L[j + 1] + wS) * wallLoss;
+        }
+        for (let j = jSplitPhar; j < velJ; j++) {
+          const wS = k[j] * (R[j] - L[j + 1]);
+          Rn[j + 1] = (R[j] + wS) * cheekLoss;
+          Ln[j] = (L[j + 1] + wS) * cheekLoss;
+        }
       }
       {
         const pa = R[velJ], pb = L[velJ + 1], pc = nL[0];
@@ -1763,15 +1840,24 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
         Rn[sinJ + 1] = (R[sinJ] + wS) * cheekLoss;
         Ln[sinJ] = (L[sinJ + 1] + wS) * cheekLoss;
       }
-      for (let j = sinJ + 1; j <= jSplitOral; j++) {
-        const wS = k[j] * (R[j] - L[j + 1]);
-        Rn[j + 1] = (R[j] + wS) * cheekLoss;
-        Ln[j] = (L[j + 1] + wS) * cheekLoss;
-      }
-      for (let j = jSplitOral + 1; j < M_cur - 1; j++) {
-        const wS = k[j] * (R[j] - L[j + 1]);
-        Rn[j + 1] = (R[j] + wS) * wallLoss;
-        Ln[j] = (L[j + 1] + wS) * wallLoss;
+      if (orificeVisc > 0.0) {
+        for (let j = sinJ + 1; j < M_cur - 1; j++) {
+          const wS = k[j] * (R[j] - L[j + 1]);
+          const sL = secLoss[j];
+          Rn[j + 1] = (R[j] + wS) * sL;
+          Ln[j] = (L[j + 1] + wS) * sL;
+        }
+      } else {
+        for (let j = sinJ + 1; j <= jSplitOral; j++) {
+          const wS = k[j] * (R[j] - L[j + 1]);
+          Rn[j + 1] = (R[j] + wS) * cheekLoss;
+          Ln[j] = (L[j + 1] + wS) * cheekLoss;
+        }
+        for (let j = jSplitOral + 1; j < M_cur - 1; j++) {
+          const wS = k[j] * (R[j] - L[j + 1]);
+          Rn[j + 1] = (R[j] + wS) * wallLoss;
+          Ln[j] = (L[j + 1] + wS) * wallLoss;
+        }
       }
       Rn[injJ + 1] += fwdFrac * turbDipole;
       Ln[injJ] -= (1.0 - fwdFrac) * turbDipole;
@@ -1836,7 +1922,14 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
       const pPhar = 0.5 * (R[jWallPh] + L[jWallPh]);
       wallLp1 = 0.020 * pPhar + 0.980 * wallLp1;
       wallLp2 = 0.020 * wallLp1 + 0.980 * wallLp2;
-      const pWall = (stopW * 0.048 + neckRad * (1.0 - stopW)) * vo * wallLp2;
+      let pThx = 0.0;
+      if (thoraxRad > 0.0) {
+        const thxExc = vo * pLung * (0.12 * wPrev + 0.88 * (uGlot * uGlot - 0.12));
+        const thxY0 = thxGain * thxExc + thxA1 * thxY1 + thxA2 * thxY2;
+        thxY2 = thxY1; thxY1 = thxY0;
+        pThx = thoraxRad * thxY0;
+      }
+      const pWall = (stopW * 0.048 + neckRad * (1.0 - stopW)) * vo * wallLp2 + pThx;
 
       const r0 = R, l0 = L; R = Rn; Rn = r0; L = Ln; Ln = l0;
 
@@ -1852,10 +1945,10 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
 }
 
 // Single-loop functions (1 loop per function = zero post-OSR uninitialized-feedback bailouts!)
-function runAllpassGroup4(rawOut, base, withDc) {
+function runAllpassGroup4(rawOut, b0Arr, b1Arr, base, withDc) {
   const N = rawOut.length;
-  const c0 = AP_B0[base], d0 = AP_B1[base], c1 = AP_B0[base + 1], d1 = AP_B1[base + 1];
-  const c2 = AP_B0[base + 2], d2 = AP_B1[base + 2], c3 = AP_B0[base + 3], d3 = AP_B1[base + 3];
+  const c0 = b0Arr[base], d0 = b1Arr[base], c1 = b0Arr[base + 1], d1 = b1Arr[base + 1];
+  const c2 = b0Arr[base + 2], d2 = b1Arr[base + 2], c3 = b0Arr[base + 3], d3 = b1Arr[base + 3];
   let dcX = 0.0, dcY = 0.0;
   let x0_1 = 0, x0_2 = 0, y0_1 = 0, y0_2 = 0;
   let x1_1 = 0, x1_2 = 0, y1_1 = 0, y1_2 = 0;
@@ -1952,7 +2045,7 @@ export function synthKuda(text, opts = {}) {
   const AFlat = new Float64Array(n * M_cur);
   for (let t = 0; t < n; t++) AFlat.set(sc.A_tr[t], t * M_cur);
 
-  const cfg = new Float64Array(27);
+  const cfg = new Float64Array(30);
   cfg[0]  = merged.seed;
   cfg[1]  = merged.asp;
   cfg[2]  = merged.aspMid;
@@ -1980,11 +2073,16 @@ export function synthKuda(text, opts = {}) {
   cfg[24] = merged.mucosalAttackMs;
   cfg[25] = merged.chestBody;
   cfg[26] = merged.voiceAttackMs;
+  cfg[27] = merged.orificeVisc;
+  cfg[28] = merged.mucosalDetune;
+  cfg[29] = merged.thoraxRad;
 
   const closureLut = getClosureLut(closureExponent);
   const rawOut = new Float32Array(N);
   const rngAfter = runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut);
-  for (let grp = 0; grp < 5; grp++) runAllpassGroup4(rawOut, grp * 4, grp === 0);
+  const apB0 = merged.clearArtic ? AP_CLR_B0 : AP_B0;
+  const apB1 = merged.clearArtic ? AP_CLR_B1 : AP_B1;
+  for (let grp = 0; grp < 5; grp++) runAllpassGroup4(rawOut, apB0, apB1, grp * 4, grp === 0);
 
   const win = Math.trunc(0.065 * SR);
   const rmsArr = computeSlidingRms(rawOut, win);
@@ -2035,3 +2133,61 @@ export function warmKuda() {
   }
 }
 
+// CLI entrypoint (zero static imports; stripped automatically when bundling player.html)
+if (typeof process !== "undefined" && process.versions?.node && process.argv?.[1] && import.meta?.url) {
+  const [{ fileURLToPath }, pathMod] = await Promise.all([import("node:url"), import("node:path")]);
+  let isMain = false;
+  try {
+    const fsSync = await import("node:fs");
+    isMain = fsSync.realpathSync(fileURLToPath(import.meta.url)) === fsSync.realpathSync(pathMod.resolve(process.argv[1]));
+  } catch {
+    isMain = fileURLToPath(import.meta.url) === pathMod.resolve(process.argv[1]);
+  }
+  if (isMain) {
+    const fs = await import("node:fs");
+    const args = process.argv.slice(2);
+    let outPath = "out.wav";
+    let preset = "kawaii";
+    let srOut = 24000;
+    let seed = 2024;
+    let f0Base = undefined;
+    const texts = [];
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i];
+      if (a === "-o" || a === "--out") {
+        if (i + 1 >= args.length) { console.error("Missing value for " + a); process.exit(1); }
+        outPath = args[++i];
+      } else if (a === "-p" || a === "--preset") {
+        if (i + 1 >= args.length) { console.error("Missing value for " + a); process.exit(1); }
+        preset = args[++i];
+        if (!KUDA_PRESETS[preset]) {
+          console.error(`Unknown preset: ${preset} (expected: ${Object.keys(KUDA_PRESETS).join(", ")})`);
+          process.exit(1);
+        }
+      } else if (a === "--sr") {
+        if (i + 1 >= args.length) { console.error("Missing value for --sr"); process.exit(1); }
+        srOut = Number(args[++i]);
+      } else if (a === "--seed") {
+        if (i + 1 >= args.length) { console.error("Missing value for --seed"); process.exit(1); }
+        seed = Number(args[++i]);
+      } else if (a === "--f0") {
+        if (i + 1 >= args.length) { console.error("Missing value for --f0"); process.exit(1); }
+        f0Base = Number(args[++i]);
+      } else if (a === "-h" || a === "--help") {
+        console.log("Usage: node kuda.mjs [--preset kawaii|clear|amae|genki] [-o out.wav] [--sr 24000] [--seed 2024] [--f0 Hz] <text>");
+        process.exit(0);
+      } else if (a.startsWith("-")) {
+        console.error(`Unknown option: ${a}`);
+        process.exit(1);
+      } else {
+        texts.push(a);
+      }
+    }
+    const text = texts.join(" ").trim() || "わたし、にほんご、ちょっとしゃべれます";
+    const opts = { preset, srOut, seed };
+    if (Number.isFinite(f0Base)) opts.f0Base = f0Base;
+    const res = synthKuda(text, opts);
+    fs.writeFileSync(outPath, res.wav);
+    console.log(`Wrote ${outPath} (${(res.samples.length / res.sr).toFixed(2)}s, ${res.sr} Hz, preset=${preset})`);
+  }
+}

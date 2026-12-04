@@ -8,7 +8,7 @@
 
 ## これは何？（人間向けざっくり解説）
 
-**tokiko**（エンジン名：**管 / KUDA**）は、録音サンプルもニューラルネットワークの重みも外部ライブラリも一切使わず、約 69 KB の単一 JavaScript ファイル（[`kuda.mjs`](./kuda.mjs)）だけで日本語を喋る **純 DSP 物理モデリング音声合成エンジン** です。
+**tokiko**（エンジン名：**管 / KUDA**）は、録音サンプルもニューラルネットワークの重みも外部ライブラリも一切使わず、約 97 KB の単一 JavaScript ファイル（[`kuda.mjs`](./kuda.mjs)）だけで日本語を喋る **純 DSP 物理モデリング音声合成エンジン** です。
 
 一般的な現代の TTS（ニューラル音声合成）が「大量の音声データから統計的パターンを学習する」のに対し、KUDA は **人間の声道の解剖学的構造と空気の波動方程式** を直接シミュレーションします。
 
@@ -34,7 +34,8 @@
 | **声門流（LF モデル ＋ Rd 制御）** | 2 段指数リターン相 `ta1` / `ta2`、全体波形パラメータ `rd`（`rd_base` / `rd_tail`）→ `oq`, `rkp`, `tp`, `ta1` | Fant, Liljencrants & Lin (1985); Fant (1995) |
 | **女性声質の息漏れ・後部声門間隙** | 後部間隙気流 `chinkAmp`、3 極温息フィルタ `asp` / `aspMid`、語尾息抜け `sigh` | Klatt & Klatt (1990) |
 | **周期記憶粘膜波導波管 ＋ 声門下胸声 ＋ ソフト起声** | 声道入口手前の `mucosalRing`（`0.996 T0` + `2F0`/`3F0` 結合）、声門下気管共鳴 `chestBody`（`510 Hz`）、声帯内転ランプ `voiceAttackMs`（`74 ms`） | Ishizaka & Flanagan (1972); Titze (1988); Lulich (2010) |
-| **喉頭管カラー ＋ 音源–声道相互作用** | 軟粘膜喉頭管（`kawaii`: 4段 / `clear`: 6段 2.4 cm による 3 kHz 帯リング共鳴）、声道反射圧 `pLoad` | Titze & Story (1997) |
+| **円錐ホーン喉頭管カラー ＋ 音源–声道相互作用** | 軟粘膜喉頭管（`kawaii`: 4段 / `clear`: 6段 2.4 cm ＋ 出口円錐フレア `epiFlare` による 3 kHz 帯リング共鳴と `F70` 過剰谷の抑制）、声道反射圧 `pLoad` | Titze & Story (1997); Dang & Honda (1997) |
+| **138 Hz 胸壁動圧放射 ＋ C¹ ベル調音軌道 ＋ 3D 胸郭頭蓋回折** | 声門下ベルヌーイ動圧駆動の胸壁共鳴 `thoraxRad`、2段畳み込み `C¹` 調音軌道、狭搾粘性損失 `orificeVisc`、振幅 0 dB 不変の `195–5600 Hz` 20段オールパス位相分散 `AP_CLR` | Sundberg (1987); Flanagan (1972) |
 | **周波数依存の軟組織壁インピーダンス** | 受動 RC 壁アドミタンス `fleshPhar` / `fleshOral`（低域 `F1` 箱鳴り制振 ＋ 高域 `F2–F3` 剛体壁共鳴） | Ishizaka, French & Flanagan (1975) |
 | **口唇・鼻孔の放射インピーダンス** | 等価半径 `aLip = Math.sqrt(lipArea / Math.PI)`、遮断周波数 `fRad`、放射利得 `lipGain = Math.sqrt(lipArea / 3.0)` | Flanagan (1972) |
 | **両唇音の舌背先行共調音・破擦音開口流量ゲート** | `isPureLab`（唇閉鎖中の舌背母音先行）、`openGate`（閉鎖中の歯擦平滑逆漏れ遮断）、後舌軟口蓋音の円唇保持 | Öhman (1966); Stevens (1998) |
