@@ -206,7 +206,7 @@ const PIR_J = 4;
 const kawaii = { hz: 296.0, smile: 0.54, rd_base: 1.40, rd_tail: 2.14, scoop: 1.54, asp: 0.044, aspMid: 0.178, rate: 1.00 };
 export const KUDA_PRESETS = {
   kawaii,
-  astra: { ...kawaii, epiLen: 5, epiArea: 0.34, closureSharpness: 1.4, returnTimeScale: 0.88 },
+  astra: { ...kawaii, oralGlideMs: 55, epiLen: 5, epiArea: 0.34, closureSharpness: 1.4, returnTimeScale: 0.88 },
   clear: {
     ...kawaii,
     epiLen: 6, epiArea: 0.30, pharOpen: 1.35, mpLen: 5, sinOnNasal: true,
@@ -868,7 +868,7 @@ function buildScore(text, opts = {}) {
   }
 
   for (let j = 0; j < M_cur; j++) {
-    const sm = smooth1(rawA[j], 18);
+    const sm = smooth1(rawA[j], opts.oralGlideMs ?? 18);
     const jRef = Math.max(0, j - extraEpi);
     for (let t = 0; t < n; t++) {
       const sec = t * fpz;
