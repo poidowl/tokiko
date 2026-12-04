@@ -9,9 +9,9 @@ const ROOT = path.resolve(HERE, "..");
 const OUT_DIR = process.argv[2] ? path.resolve(process.argv[2]) : ROOT;
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-const VERSION = "v0.1.7";
-const PLAYER_REV = "v0.1.7-live1";
-const VERSION_NOTE = "clear v0.1.7：喉頭伸張反射の遅延ビブラート開花（短モーラ5.6Hz固定LFO撤去）";
+const VERSION = "v0.1.9";
+const PLAYER_REV = "v0.1.9-carbon";
+const VERSION_NOTE = "clear v0.1.9：低ジッタ鐘声透明化・3者共通原因呼吸結合・有声閉鎖明瞭レガート（後段AP/AGCゼロ）";
 const PAGES_BASE = "https://poidowl.github.io/tokiko";
 const REPO_URL = "https://github.com/poidowl/tokiko";
 
