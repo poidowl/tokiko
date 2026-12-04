@@ -10,8 +10,8 @@ const OUT_DIR = process.argv[2] ? path.resolve(process.argv[2]) : ROOT;
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
 const VERSION = "v0.1.9";
-const PLAYER_REV = "v0.1.9-carbon";
-const VERSION_NOTE = "clear v0.1.9：低ジッタ鐘声透明化・3者共通原因呼吸結合・有声閉鎖明瞭レガート（後段AP/AGCゼロ）";
+const PLAYER_REV = "v0.1.9-carbon-neon";
+const VERSION_NOTE = "Carbon v0.1.9：低ジッタ鐘声透明化・3者共通原因呼吸結合・有声閉鎖明瞭レガート（後段AP/AGCゼロ）";
 const PAGES_BASE = "https://poidowl.github.io/tokiko";
 const REPO_URL = "https://github.com/poidowl/tokiko";
 
@@ -286,6 +286,12 @@ const playerHtml = `<!DOCTYPE html>
     transition: background 0.12s, color 0.12s;
   }
   .preset-btn:hover { color: var(--text); }
+  .preset-btn:disabled {
+    color: var(--dim);
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .preset-btn:disabled:hover { color: var(--dim); }
   .preset-btn.active {
     background: var(--raised);
     color: var(--brass);
@@ -396,10 +402,8 @@ const playerHtml = `<!DOCTYPE html>
   .scope-hud { color: #e2d6ea; }
   .presets { border-radius: 9px; background: #fff8e4; }
   .preset-btn.active { color: #30263c; box-shadow: inset 0 0 0 1px #453449; }
-  [data-preset="kawaii"].active { background: #ffa9bf; }
-  [data-preset="amae"].active { background: #cab6f5; }
-  [data-preset="genki"].active { background: #8addbd; }
-  [data-preset="clear"].active { background: #8ce4ff; }
+  [data-preset="Carbon"].active { background: #8ce4ff; }
+  [data-preset="Neon"].active { background: #ffa9bf; }
   .knobs { border-radius: 12px; }
   :focus-visible { outline: 3px solid #614898; outline-offset: 1px; }
   @media (max-width: 380px) { .brand .tag { display:none; } }
@@ -464,10 +468,9 @@ const playerHtml = `<!DOCTYPE html>
 
   <div class="controls-bar">
     <div class="presets" role="group" aria-label="声プリセット">
-      <button class="preset-btn active" type="button" data-preset="kawaii">kawaii</button>
-      <button class="preset-btn" type="button" data-preset="amae">amae</button>
-      <button class="preset-btn" type="button" data-preset="genki">genki</button>
-      <button class="preset-btn" type="button" data-preset="clear">clear</button>
+      <button class="preset-btn active" type="button" data-preset="Carbon">Carbon</button>
+      <button class="preset-btn" type="button" data-preset="Neon">Neon</button>
+      <button class="preset-btn" type="button" data-preset="Astra" disabled aria-disabled="true" title="Astra は予約名です。独立した声パラメータは未定（TBD）で、今は選べません。" aria-label="Astra、近日公開">Astra · 予定</button>
     </div>
     <div class="tools-right">
       <button id="seedBtn" class="mini-btn" type="button" title="乱数シード切替">🎲 seed 2024</button>
@@ -480,8 +483,8 @@ const playerHtml = `<!DOCTYPE html>
       <input id="slHz" type="range" min="140" max="440" step="2" value="296">
     </label>
     <label class="knob">
-      <div class="knob-head"><span>息もれ</span><strong id="breathVal">30%</strong></div>
-      <input id="slBreath" type="range" min="0" max="100" step="1" value="30" aria-label="息もれ（0%張り声〜100%ウィスパー）">
+      <div class="knob-head"><span>息もれ</span><strong id="breathVal">18%</strong></div>
+      <input id="slBreath" type="range" min="0" max="100" step="1" value="18" aria-label="息もれ（0%張り声〜100%ウィスパー）">
     </label>
     <label class="knob">
       <div class="knob-head"><span>話速</span><strong id="rateVal">1.00x</strong></div>
@@ -524,9 +527,9 @@ const rateVal = document.getElementById("rateVal");
 const sampleBtns = Array.from(document.querySelectorAll(".sample-btn"));
 const presetBtns = Array.from(document.querySelectorAll(".preset-btn"));
 
-const BREATH_PRESET_PCT = { kawaii: 30, amae: 42, genki: 26, clear: 18 };
+const BREATH_PRESET_PCT = { Carbon: 18, Neon: 30 };
 
-let curPreset = "kawaii";
+let curPreset = "Carbon";
 let curSeed = 2024;
 let audioCtx = null;
 let analyser = null;
@@ -551,7 +554,7 @@ function getDurationRate() {
 }
 
 function getBreathOpts(pct) {
-  const p = KUDA_PRESETS[curPreset] || KUDA_PRESETS.kawaii;
+  const p = KUDA_PRESETS[curPreset] || KUDA_PRESETS.Carbon;
   const defPct = BREATH_PRESET_PCT[curPreset] ?? 30;
   if (Math.round(pct) === defPct) {
     return { rd_base: p.rd_base, rd_tail: p.rd_tail, asp: p.asp, aspMid: p.aspMid };
@@ -619,7 +622,7 @@ function synthesizeIfNeeded() {
   const t0 = performance.now();
   const res = synthKuda(txt, opts);
   const synthMs = Math.max(1, Math.round(performance.now() - t0));
-  const sc = res.sc || buildScore(txt, Object.assign({}, KUDA_PRESETS[opts.preset] || KUDA_PRESETS.kawaii, opts));
+  const sc = res.sc || buildScore(txt, Object.assign({}, KUDA_PRESETS[opts.preset] || KUDA_PRESETS.Carbon, opts));
 
   // Find active audio span for snappy playback & clean waveform display
   const x = res.samples;
@@ -697,6 +700,7 @@ function reportTake(data, reused) {
   const digits = ["れい","いち","に","さん","よん","ご","ろく","なな","はち","きゅう"];
   const spoken = Array.from(seconds, ch => ch === "." ? "てん" : digits[Number(ch)]).join("");
   const words = greeting + (reused ? "つくっておいたこえ。ごうせいは、" : "いまのごうせいは、") + spoken + "びょう！";
+  // Host commentary stays on the legacy genki voice so its audio is unchanged. Not a visible preset.
   const voice = synthKuda(words, { preset:"genki", hz:235, rate:0.72, srOut:24000, seed:17 });
   const buffer = audioCtx.createBuffer(1, voice.samples.length, voice.sr);
   buffer.getChannelData(0).set(voice.samples);
@@ -1023,6 +1027,7 @@ sampleBtns.forEach((btn) => {
 
 presetBtns.forEach((btn) => {
   btn.addEventListener("click", () => {
+    if (btn.disabled) return;
     curPreset = btn.dataset.preset;
     presetBtns.forEach((b) => b.classList.toggle("active", b === btn));
     const p = KUDA_PRESETS[curPreset];

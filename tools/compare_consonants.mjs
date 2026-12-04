@@ -31,10 +31,10 @@ const gapPair = new Float32Array(Math.round(sr * 0.28));
 const gapNext = new Float32Array(Math.round(sr * 0.58));
 
 for (const txt of phrases) {
-  for (const preset of ["kawaii", "clear"]) {
+  for (const preset of ["Neon", "Carbon"]) {
     const { samples } = synthKuda(txt, { preset, seed: 2024, srOut: sr });
     parts.push(normTake(samples));
-    parts.push(preset === "kawaii" ? gapPair : gapNext);
+    parts.push(preset === "Neon" ? gapPair : gapNext);
   }
 }
 const out = new Float32Array(parts.reduce((s, p) => s + p.length, 0));

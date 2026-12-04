@@ -5,13 +5,13 @@ import { synthKuda, encodeWav } from "../kuda.mjs";
 const sr = 24000;
 const parts = [];
 for (const vowel of "あいうえお") {
-  for (const preset of ["kawaii", "clear"]) {
+  for (const preset of ["Neon", "Carbon"]) {
     const { samples } = synthKuda(vowel + "ーー", {
       preset, flatHz: 300, seed: 2024, srOut: sr,
     });
     const rms = Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
     parts.push(Float32Array.from(samples, x => 0.055 * x / rms));
-    parts.push(new Float32Array(preset === "kawaii" ? 6000 : 14000));
+    parts.push(new Float32Array(preset === "Neon" ? 6000 : 14000));
   }
 }
 const out = new Float32Array(parts.reduce((n, part) => n + part.length, 0));
