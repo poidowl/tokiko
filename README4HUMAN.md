@@ -26,7 +26,7 @@
 | `Neon` | 旧 `kawaii` と同一（喉頭管 4 段） |
 | `Astra` | 予約名。独立パラメータは未定（TBD）。`KUDA_PRESETS.Astra` は `Carbon` そのもの（コピーではない）。デモでは選択不可 |
 
-`synthKuda(text, { preset })` は旧名 `clear`・`kawaii`・`amae`・`genki` も解決します（`KUDA_PRESET_LEGACY`）。`amae` と `genki` の数値は変えていません。デモのボタンは `Carbon` と `Neon` だけです。
+`synthKuda(text, { preset })` は旧名 `clear`・`sakura`・`kawaii`・`amae`・`genki` も解決します（`KUDA_PRESET_LEGACY`）。`amae` と `genki` の数値は変えていません。デモのボタンは `Carbon` と `Neon` だけです。
 
 ---
 
