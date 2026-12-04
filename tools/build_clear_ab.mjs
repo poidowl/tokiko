@@ -31,10 +31,10 @@ for (const [txt, extra] of [
   ["あおいそら、さかながおよぐ", {}],
   ["こえのくりあなひびき、じつげんす'っぞ！", {}],
 ]) {
-  for (const preset of ["kawaii", "clear"]) {
+  for (const preset of ["Neon", "Carbon"]) {
     const { samples } = synthKuda(txt, { preset, ...extra, seed: 2024, srOut: sr });
     parts.push(normTake(samples));
-    parts.push(preset === "kawaii" ? gapPair : gapNext);
+    parts.push(preset === "Neon" ? gapPair : gapNext);
   }
 }
 const out = new Float32Array(parts.reduce((s, p) => s + p.length, 0));
