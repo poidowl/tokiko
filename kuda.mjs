@@ -178,6 +178,127 @@ export function smooth1(x, ms) {
   return out;
 }
 
+
+// Critically damped 2nd-order Task-Dynamic filter (Saltzman & Munhall 1989): d²y/dt² + 2ω₀ dy/dt + ω₀² y = ω₀² u
+function critDamp2(uArr, fpz, tauSec, leadSec = 0.0) {
+  const n = uArr.length;
+  const out = new Float64Array(n);
+  if (n === 0) return out;
+  const leadFr = Math.max(0, Math.round(leadSec / fpz));
+  const w0 = 1.0 / Math.max(0.002, tauSec);
+  const h = fpz;
+  const eh = Math.exp(-w0 * h);
+  const wh = w0 * h;
+  const a00 = eh * (1.0 + wh);
+  const a01 = eh * h;
+  const a10 = -eh * w0 * wh;
+  const a11 = eh * (1.0 - wh);
+  const b0 = 1.0 - eh * (1.0 + wh);
+  const b1 = eh * w0 * wh;
+  let y = uArr[0];
+  let v = 0.0;
+  for (let t = 0; t < n; t++) {
+    const u = uArr[Math.min(n - 1, t + leadFr)];
+    const ny = a00 * y + a01 * v + b0 * u;
+    const nv = a10 * y + a11 * v + b1 * u;
+    y = ny;
+    v = nv;
+    out[t] = y;
+  }
+  return out;
+}
+
+// Fujisaki & Hirose (1984) Command-Response F0 Model in log-Hz space:
+// Superposes 2nd-order laryngeal phrase impulses Gp(t) and cricothyroid accent steps Ga(t).
+function f0Fujisaki(moras, n, fpz, opts = {}) {
+  const {
+    phrases: inPhr = null,
+    question = false,
+    reg = 300.0,
+  } = opts;
+  const phrases = inPhr && inPhr.length ? inPhr : guessPhrases(moras);
+  const idx = [];
+  for (let j = 0; j < moras.length; j++) if (moras[j].kind !== "pau") idx.push(j);
+  const out = new Float64Array(n).fill(reg);
+  if (!idx.length || !phrases.length) return out;
+
+  const alpha = 2.85; // Phrase command natural freq (s^-1)
+  const beta = 19.0;  // Accent command natural freq (s^-1)
+  const Gp = (dt) => (dt > 0 ? alpha * alpha * dt * Math.exp(-alpha * dt) : 0.0);
+  const Ga = (dt) => (dt > 0 ? 1.0 - (1.0 + beta * dt) * Math.exp(-beta * dt) : 0.0);
+
+  const lnFb = Math.log(Math.max(90.0, reg * 0.855));
+  const pCmds = [];
+  const aCmds = [];
+
+  for (let pi = 0; pi < phrases.length; pi++) {
+    const [s, L, rawAcc, qf] = phrases[pi];
+    if (s >= idx.length) continue;
+    const mStart = moras[idx[s]];
+    const mEnd = moras[idx[Math.min(idx.length - 1, s + L - 1)]];
+    let hasPauBefore = pi === 0;
+    if (pi > 0) {
+      const prevLast = idx[Math.min(idx.length - 1, phrases[pi - 1][0] + phrases[pi - 1][1] - 1)];
+      for (let j = prevLast + 1; j < idx[s]; j++) {
+        if (moras[j].kind === "pau") { hasPauBefore = true; break; }
+      }
+    }
+    const t0p = mStart.a - 0.068;
+    const Ap = hasPauBefore ? (pi === 0 ? 0.27 : 0.23) : 0.14;
+    pCmds.push({ t0: t0p, Ap });
+
+    const acc = rawAcc ?? 0;
+    const t1 = (acc === 1 || L === 1)
+      ? mStart.a - 0.032
+      : moras[idx[Math.min(idx.length - 1, s + 1)]].a - 0.022;
+    let t2, Aa;
+    if (acc > 0 && acc < L) {
+      t2 = moras[idx[s + acc - 1]].e - 0.015;
+      Aa = acc === 1 ? 0.235 : 0.220;
+    } else {
+      t2 = mEnd.e + 0.035;
+      Aa = 0.135;
+    }
+    if (t2 > t1 + 0.02) aCmds.push({ t1, t2, Aa });
+
+    if (qf || (question && pi === phrases.length - 1)) {
+      aCmds.push({ t1: Math.max(mStart.a, mEnd.e - 0.115), t2: mEnd.e + 0.18, Aa: 0.30 });
+    }
+  }
+
+  for (let t = 0; t < n; t++) {
+    const sec = (t + 0.5) * fpz;
+    let lnF0 = lnFb;
+    for (let p = 0; p < pCmds.length; p++) lnF0 += pCmds[p].Ap * Gp(sec - pCmds[p].t0);
+    for (let k = 0; k < aCmds.length; k++) {
+      const c = aCmds[k];
+      lnF0 += c.Aa * (Ga(sec - c.t1) - Ga(sec - c.t2));
+    }
+    out[t] = Math.exp(lnF0);
+  }
+  return out;
+}
+
+const CORE_KANJI_KANA = [
+  ["日本語", "にほんご"], ["今日", "きょう"], ["明日", "あした"], ["昨日", "きのう"],
+  ["天気", "てんき"], ["元気", "げんき"], ["物語", "ものがたり"], ["始ま", "はじま"],
+  ["私", "わたし"], ["僕", "ぼく"], ["君", "きみ"], ["皆", "みんな"], ["一緒", "いっしょ"],
+  ["大丈夫", "だいじょうぶ"], ["本当", "ほんとう"], ["内緒", "ないしょ"], ["春", "はる"],
+  ["夏", "なつ"], ["秋", "あき"], ["冬", "ふゆ"], ["朝", "あさ"], ["夜", "よる"],
+  ["空", "そら"], ["風", "かぜ"], ["花", "はな"], ["歌", "うた"], ["声", "こえ"],
+  ["音", "おと"], ["心", "こころ"], ["夢", "ゆめ"], ["光", "ひかり"], ["世界", "せかい"],
+  ["時間", "じかん"], ["言葉", "ことば"], ["優し", "やさし"], ["嬉し", "うれし"],
+  ["楽し", "たのし"], ["可愛", "かわい"], ["好き", "すき"], ["聴い", "きい"], ["聞い", "きい"],
+];
+function normalizeClearText(s) {
+  let str = String(s || "");
+  if (!/[\u4e00-\u9faf]/.test(str)) return str;
+  for (const [k, kana] of CORE_KANJI_KANA) {
+    if (str.includes(k)) str = str.split(k).join(kana);
+  }
+  return str;
+}
+
 export function encodeWav(samples, sampleRate = SR) {
   const n = samples.length, buf = new ArrayBuffer(44 + n * 2), view = new DataView(buf);
   const writeAscii = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
@@ -206,7 +327,7 @@ const SIN_J = 15;
 const PIR_J = 4;
 
 const neon = { hz: 296.0, smile: 0.54, rd_base: 1.40, rd_tail: 2.14, scoop: 1.54, asp: 0.044, aspMid: 0.178, rate: 1.00 };
-// Carbon is the main voice. Same parameter values as the former "clear" preset (clear v0.1.9).
+// Carbon is the main voice (v0.2.0: critDamp2 Task-Dynamic articulation, Fujisaki F0 prosody, lung-reservoir inspiratory breath, accentLung 0.305).
 const carbon = {
   ...neon,
   epiLen: 6, epiArea: 0.20, epiFlare: 0.26, pharOpen: 1.66, mpLen: 5, sinOnNasal: true,
@@ -217,7 +338,7 @@ const carbon = {
   closureSharpness: 1.76, returnTimeScale: 0.77,
   chinkScale: 0.27, asp: 0.024, aspMid: 0.068, syncAsp: true,
   jitterScale: 0.22, epiSway: 0.028,
-  accentLung: 0.225, agcDepth: 0.00,
+  accentLung: 0.305, agcDepth: 0.00,
   mucosalRing: true, mucosalDetune: 1.000, mucosalDirect: 0.70, mucosalDrive: 0.18, mucosalFb: 0.14,
   mucosalCutoffHz: 2450, mucosalOctave: 0.08, mucosalThird: 0.055, mucosalAttackMs: 46,
   chestBody: 0.82, voiceAttackMs: 74,
@@ -668,6 +789,8 @@ function buildScore(text, opts = {}) {
     pau_s = 0.24,
     flatHz = null,
     uta_hz = null,
+    uta_dur = null,
+    utaPortamentoSec = 0.025,
     hz = 296.0,
     smile = 0.52,
     rd_base = 1.40,
@@ -677,7 +800,9 @@ function buildScore(text, opts = {}) {
     seed = 2024,
   } = opts;
 
-  const rawMs = parseMoras(text);
+  const normText = opts.clearArtic ? normalizeClearText(text) : text;
+  const rawMs = parseMoras(normText);
+  const isSinging = Boolean(uta_hz && uta_hz.length);
   const dec = rawMs.map((m, idx) => ({ raw: m, ...decodeMora(m), idx }));
 
   const CDUR = { "": 0, k: 0.072, g: 0.054, s: 0.106, z: 0.092, sh: 0.106, j: 0.094, t: 0.061, d: 0.055, ch: 0.104, ts: 0.098, n: 0.056, h: 0.074, f: 0.072, m: 0.058, y: 0.038, r: 0.032, w: 0.048, b: 0.048, p: 0.070 };
@@ -694,7 +819,25 @@ function buildScore(text, opts = {}) {
 
   const pre = 0.42, post = 0.36;
   let curT = pre;
+  let noteIdx = 0;
   const events = [];
+  const getNoteDur = (k) => Array.isArray(uta_dur) && uta_dur.length ? uta_dur[Math.min(k, uta_dur.length - 1)] : (typeof uta_dur === "number" && uta_dur > 0 ? uta_dur : null);
+  const clearArticEarly = Boolean(opts.clearArtic);
+  const moraRole = new Int8Array(dec.length);
+  if (clearArticEarly && !flatTiming && !isSinging) {
+    const [, phrEarly] = annotate(normText);
+    const nonPauIdx = [];
+    for (let i = 0; i < dec.length; i++) if (dec[i].kind !== "pau") nonPauIdx.push(i);
+    for (const [ps, pL, pAcc] of phrEarly) {
+      if (pAcc > 0 && pAcc <= pL && ps + pAcc - 1 < nonPauIdx.length) {
+        moraRole[nonPauIdx[ps + pAcc - 1]] = 1;
+        if (pAcc < pL && ps + pAcc < nonPauIdx.length) moraRole[nonPauIdx[ps + pAcc]] = -1;
+      }
+      if (pL >= 3 && ps + pL - 2 < nonPauIdx.length && moraRole[nonPauIdx[ps + pL - 2]] === 0) {
+        moraRole[nonPauIdx[ps + pL - 2]] = 2;
+      }
+    }
+  }
 
   for (let i = 0; i < dec.length; i++) {
     const d = dec[i];
@@ -715,14 +858,16 @@ function buildScore(text, opts = {}) {
       continue;
     }
     if (d.kind === "Q") {
-      const dur = 0.084 * rate;
+      const nd = isSinging ? getNoteDur(noteIdx++) : null;
+      const dur = nd != null ? Math.max(0.045, nd) : 0.084 * rate;
       const nextPlace = nxt ? effPlace(nxt.c, nxt.v, nxt.pal) : "alv";
       events.push({ ...d, a: curT, cEnd: curT + dur, e: curT + dur, pLen, nextPlace: nextPlace || "alv", isPhraseStart: false, isPhraseEnd: false, isUttEnd: false });
       curT += dur;
       continue;
     }
     if (d.kind === "N") {
-      const dur = (flatTiming ? 0.098 : (isPhraseEnd && pLen >= 2 ? 0.118 : 0.096)) * rate;
+      const nd = isSinging ? getNoteDur(noteIdx++) : null;
+      const dur = nd != null ? Math.max(0.06, nd) : (flatTiming ? 0.098 : (isPhraseEnd && pLen >= 2 ? 0.118 : 0.096)) * rate;
       const nextPlace = nxt && nxt.kind === "CV" ? effPlace(nxt.c, nxt.v, nxt.pal) : null;
       const nPlace = (nextPlace === "lab" || nextPlace === "alv" || nextPlace === "pal" || nextPlace === "vel" || nextPlace === "velA" || nextPlace === "velF") ? nextPlace : "uvl";
       events.push({ ...d, a: curT, cEnd: curT, e: curT + dur, pLen, nPlace, isPhraseStart, isPhraseEnd, isUttEnd });
@@ -731,27 +876,39 @@ function buildScore(text, opts = {}) {
     }
     if (d.kind === "long") {
       const prevV = [...events].reverse().find(e => e.v)?.v || "a";
-      const dur = (flatTiming ? 0.098 : 0.100) * rate;
+      const nd = isSinging ? getNoteDur(noteIdx++) : null;
+      const dur = nd != null ? Math.max(0.06, nd) : (flatTiming ? 0.098 : 0.100) * rate;
       events.push({ ...d, v: prevV, a: curT, cEnd: curT, e: curT + dur, pLen, isPhraseStart, isPhraseEnd, isUttEnd });
       curT += dur;
       continue;
     }
 
-    const cd = (flatTiming ? (d.c ? 0.072 : 0.0) : (CDUR[d.c] || 0.0)) * rate;
+    const nd = isSinging ? getNoteDur(noteIdx++) : null;
+    let cd = (flatTiming ? (d.c ? 0.072 : 0.0) : (CDUR[d.c] || 0.0)) * rate;
     let vd = (flatTiming ? 0.092 : (VDUR[d.v] || 0.088)) * rate;
-    if (!flatTiming && isPhraseStart && pLen >= 2) vd *= 0.94;
-    if (isUttEnd) vd *= 1.48;
-    else if (isPhraseEnd && pLen >= 2) vd *= 1.28;
-    else if (isPhraseEnd && pLen === 1) vd *= 2.05;
+    if (nd != null) {
+      cd = d.c ? (d.c === "r" ? Math.max(0.036, cd) : Math.min(cd * 0.92, 0.30 * nd)) : 0.0;
+      vd = Math.max(0.055, nd - cd);
+    } else {
+      if (!flatTiming && isPhraseStart && pLen >= 2) vd *= 0.94;
+      if (clearArticEarly && !flatTiming && !isSinging) {
+        if (moraRole[i] === 1 && !isPhraseEnd) vd *= 1.12;
+        else if (moraRole[i] === -1 && !isPhraseEnd) vd *= 0.93;
+        else if (moraRole[i] === 2) vd *= 1.07;
+      }
+      if (isUttEnd) vd *= (clearArticEarly ? 1.54 : 1.48);
+      else if (isPhraseEnd && pLen >= 2) vd *= 1.28;
+      else if (isPhraseEnd && pLen === 1) vd *= 2.05;
+    }
 
-    // True Japanese devoicing: only before voiceless obstruent or geminate+voiceless (NOT すっぞ!)
+    // True Japanese devoicing: only before voiceless obstruent or geminate+voiceless (disabled in singing mode)
     const nextVL = nxt && (
       (nxt.kind === "CV" && VOICELESS.has(nxt.c)) ||
       (nxt.kind === "Q" && nxt2 && nxt2.kind === "CV" && VOICELESS.has(nxt2.c))
     );
     const prevDev = events.length > 0 && events[events.length - 1].devoiced;
     const isFinalSu = isUttEnd && (d.c === "s" || d.c === "sh") && (d.v === "u" || d.v === "i");
-    const devoiced = !flatTiming && !prevDev && (d.v === "i" || d.v === "u") && VOICELESS.has(d.c) && (isFinalSu || nextVL);
+    const devoiced = !isSinging && !flatTiming && !prevDev && (d.v === "i" || d.v === "u") && VOICELESS.has(d.c) && (isFinalSu || nextVL);
     if (devoiced) vd = Math.min(vd, 0.044 * rate);
 
     events.push({ ...d, a: curT, cEnd: curT + cd, e: curT + cd + vd, pLen, devoiced, isPhraseStart, isPhraseEnd, isUttEnd });
@@ -810,6 +967,136 @@ function buildScore(text, opts = {}) {
     }
   }
 
+  if (clearArtic) {
+    // Task-Dynamic Separated 2nd-Order Articulators (Öhman 1966 V-to-V dorsum substrate + nimble apical/labial gestures)
+    const vAnchors = [];
+    for (let i = 0; i < nEv; i++) {
+      const e = events[i];
+      if (e.kind === "pau") continue;
+      if (e.v) {
+        const transStart = Math.max(0, e.a - 0.024);
+        const transEnd = Math.max(transStart + 0.028, e.c ? e.cEnd + 0.006 : e.a + 0.032);
+        vAnchors.push({ v: e.v, t0: transStart, t1: transEnd, holdEnd: e.e });
+      }
+    }
+    const dorsumU = Array.from({ length: M_cur }, () => new Float64Array(n));
+    const gestU = Array.from({ length: M_cur }, () => new Float64Array(n));
+    const gestW = Array.from({ length: M_cur }, () => new Float64Array(n));
+
+    let ak = 0;
+    for (let t = 0; t < n; t++) {
+      const sec = (t + 0.5) * fpz;
+      while (ak + 1 < vAnchors.length && sec >= vAnchors[ak + 1].t0) ak++;
+      let baseV;
+      if (vAnchors.length === 0) {
+        baseV = VAREA.a;
+      } else if (ak === 0 && sec < vAnchors[0].t1) {
+        baseV = VAREA[vAnchors[0].v];
+      } else {
+        const curA = vAnchors[ak];
+        const prvV = ak > 0 ? vAnchors[ak - 1].v : curA.v;
+        if (prvV !== curA.v && sec < curA.t1) {
+          const u = Math.max(0.0, Math.min(1.0, (sec - curA.t0) / Math.max(0.012, curA.t1 - curA.t0)));
+          const s = 0.5 - 0.5 * Math.cos(Math.PI * u);
+          const b0 = VAREA[prvV], b1 = VAREA[curA.v];
+          baseV = new Float64Array(M_cur);
+          for (let j = 0; j < M_cur; j++) baseV[j] = b0[j] * (1.0 - s) + b1[j] * s;
+        } else {
+          baseV = VAREA[curA.v];
+        }
+      }
+      for (let j = 0; j < M_cur; j++) dorsumU[j][t] = baseV[j];
+
+      const ei = evIdx[t];
+      const ev = ei >= 0 ? events[ei] : null;
+      let cPostKey = null, cPostW = 0.0, palW = 0.0;
+      if (ev) {
+        if (ev.kind === "N" && ev.nPlace && CPOST[ev.nPlace]) {
+          cPostKey = ev.nPlace;
+          cPostW = 0.68;
+        } else if (ev.kind === "CV" && ev.c) {
+          const pl = effPlace(ev.c, ev.v, ev.pal);
+          const mn = MANNER[ev.c];
+          if (ev.c === "y") {
+            cPostKey = "pal";
+            cPostW = sec < ev.cEnd ? 0.88 : Math.max(0, 0.88 * (1.0 - (sec - ev.cEnd) / 0.032));
+          } else if (ev.c === "w") {
+            cPostKey = "lab";
+            cPostW = sec < ev.cEnd ? 0.85 : 0.85 * (0.5 + 0.5 * Math.cos(Math.PI * Math.min(1.0, (sec - ev.cEnd) / 0.048)));
+          } else if (mn === "tap") {
+            cPostKey = "r";
+            cPostW = sec < ev.cEnd ? 0.78 : Math.max(0, 0.72 * Math.pow(Math.max(0, 1.0 - (sec - ev.cEnd) / 0.022), 1.4));
+          } else if (pl && pl !== "glot" && CPOST[pl]) {
+            cPostKey = pl;
+            const isAlv = pl === "alv";
+            const isVelP = pl === "vel" || pl === "velA" || pl === "velF";
+            const transDur = isAlv ? 0.022 : (isVelP ? 0.044 : ((mn === "stop" || mn === "nas") ? 0.032 : 0.026));
+            const peakW = isAlv ? 0.50 : (isVelP ? 0.84 : ((mn === "stop" || mn === "nas") ? 0.72 : 0.60));
+            if (sec < ev.cEnd) {
+              if (!ev.isPhraseStart) {
+                const entryU = Math.min(1.0, (sec - ev.a) / Math.min(0.020, Math.max(0.010, 0.5 * (ev.cEnd - ev.a))));
+                cPostW = peakW * (0.45 + 0.55 * (0.5 - 0.5 * Math.cos(Math.PI * entryU)));
+              } else {
+                cPostW = peakW;
+              }
+            } else {
+              const u = (sec - ev.cEnd) / transDur;
+              cPostW = u < 1.0 ? peakW * Math.pow(1.0 - u, 1.4) : 0.0;
+            }
+          }
+          if (ev.pal) {
+            const alreadyPal = pl === "pal";
+            const isBack = ev.v === "u" || ev.v === "o";
+            if (sec < ev.cEnd) palW = (ev.c === "r") ? 0.26 : (alreadyPal && isBack ? 0.62 : 0.82);
+            else {
+              const pDur = alreadyPal ? (isBack ? 0.024 : 0.042) : 0.030;
+              const pPeak = alreadyPal ? (isBack ? 0.48 : 0.84) : 0.78;
+              const u = (sec - ev.cEnd) / pDur;
+              palW = u < 1.0 ? pPeak * Math.pow(1.0 - u, 1.3) : 0.0;
+            }
+          }
+        }
+      }
+      const cp = cPostKey ? CPOST[cPostKey] : null;
+      const isPureLab = cPostKey === "lab" && !(ev && ev.c === "w");
+      const isApicalOnly = cPostKey === "alv" || cPostKey === "r";
+      for (let j = 0; j < M_cur; j++) {
+        let w = 0.0;
+        let tgt = dorsumU[j][t];
+        if (cp && cPostW > 0.001) {
+          let spat = 1.0;
+          if (isPureLab) spat = Math.max(0.0, Math.min(1.0, (j - (24.0 + extraEpi)) / 3.5));
+          else if (isApicalOnly) spat = Math.max(0.12, Math.min(1.0, (j - (17.5 + extraEpi)) / 5.0));
+          w = cPostW * spat;
+          tgt = cp[j];
+        }
+        if (palW > 0.001) {
+          const pw = palW * Math.max(0.0, Math.min(1.0, 1.0 - Math.abs(j - (20.0 + extraEpi)) / 7.5));
+          tgt = w > 0.001 ? (tgt * (1.0 - pw) + VAREA.i[j] * pw) : VAREA.i[j];
+          w = Math.min(1.0, w + pw * (1.0 - w));
+        }
+        gestW[j][t] = w;
+        gestU[j][t] = tgt;
+      }
+    }
+
+    for (let j = 0; j < M_cur; j++) {
+      const jRef = Math.max(0, j - extraEpi);
+      const tauDorsum = jRef <= 18 ? 0.024 : (jRef <= 24 ? 0.019 : 0.014);
+      const tauGest = jRef <= 18 ? 0.016 : (jRef <= 24 ? 0.012 : 0.0095);
+      const smDors = critDamp2(dorsumU[j], fpz, tauDorsum, tauDorsum * 1.35);
+      const smW = critDamp2(gestW[j], fpz, tauGest, tauGest * 1.25);
+      const smGest = critDamp2(gestU[j], fpz, tauGest, tauGest * 1.25);
+      const eSw = opts.epiSway ?? 0.095;
+      for (let t = 0; t < n; t++) {
+        const w = Math.max(0.0, Math.min(1.0, smW[t]));
+        const combined = smDors[t] * (1.0 - w) + smGest[t] * w;
+        const sec = t * fpz;
+        const sway = 1.0 + (j <= epiLen ? eSw : 0.026) * Math.sin(2 * Math.PI * (0.65 + 0.032 * jRef) * sec + jRef * 0.72);
+        A_tr[t][j] = Math.max(0.20, combined * sway);
+      }
+    }
+  } else {
   const rawA = Array.from({ length: M_cur }, () => new Float64Array(n));
   for (let t = 0; t < n; t++) {
     const sec = (t + 0.5) * fpz;
@@ -938,6 +1225,8 @@ function buildScore(text, opts = {}) {
     }
   }
 
+  }
+
   const consKeys = Object.keys(CONS_LOC);
   const consAmt = {};
   const consMinA = {};
@@ -951,14 +1240,37 @@ function buildScore(text, opts = {}) {
 
   rd_tr.fill(rd_base);
   chink_tr.fill(0.36 * chinkScale);
+  let vLung = opts.initialLung ?? 0.94;
+  const lung_tr = new Float64Array(n).fill(vLung);
   for (let t = 0; t < n; t++) {
     const sec = (t + 0.5) * fpz;
     const ei = evIdx[t];
     const ev = ei >= 0 ? events[ei] : null;
     if (!ev || ev.kind === "pau") {
       vo_tr[t] = 0.0;
-      pLung_tr[t] = 0.02;
       rd_tr[t] = rd_tail;
+      const isInteriorPau = clearArtic && ev && ev.kind === "pau" && ei > 0 && ei + 1 < nEv && (ev.e - ev.a) >= 0.135;
+      if (isInteriorPau) {
+        const pDur = ev.e - ev.a;
+        const uP = (sec - ev.a) / pDur;
+        if (uP >= 0.22 && uP <= 0.85) {
+          const uIn = (uP - 0.22) / 0.63;
+          const bBell = Math.pow(Math.sin(Math.PI * uIn), 1.45);
+          vLung = Math.min(0.95, vLung + (0.60 * fpz) / Math.max(0.08, 0.63 * pDur));
+          pLung_tr[t] = 0.17 * bBell;
+          chink_tr[t] = (0.50 + 0.34 * bBell) * chinkScale;
+          glotFric_tr[t] = 0.105 * bBell;
+          broadFric_tr[t] = 0.020 * bBell;
+          vel_tr[t] = 0.34 * bBell;
+          lipPart_tr[t] = 0.50 * bBell;
+          fricJ_tr[t] = VEL_J;
+        } else {
+          pLung_tr[t] = 0.02;
+        }
+      } else {
+        pLung_tr[t] = 0.02;
+      }
+      lung_tr[t] = vLung;
       continue;
     }
 
@@ -1138,8 +1450,8 @@ function buildScore(text, opts = {}) {
         vo_tr[t] = (clearArtic ? 0.86 : 0.84) * soft;
         voicedBool[t] = true;
         vel_tr[t] = clearArtic ? (0.85 + 0.70 * bell) : 1.85;
-        consAmt[pl][t] = clearArtic ? (0.58 + 0.42 * bell) : 1.0;
-        consMinA[pl][t] = clearArtic ? 0.048 : 0.010;
+        consAmt[pl][t] = clearArtic ? (pl === "lab" ? (0.76 + 0.24 * bell) : (0.58 + 0.42 * bell)) : 1.0;
+        consMinA[pl][t] = clearArtic ? (pl === "lab" ? 0.016 : 0.046) : 0.010;
         rd_tr[t] = rd_base + (clearArtic ? 0.22 : 0.14);
         pLung_tr[t] *= (clearArtic ? (ev.isUttEnd ? 0.94 : 0.72) : 1.14) * soft;
       } else if (mn === "tap") {
@@ -1148,8 +1460,8 @@ function buildScore(text, opts = {}) {
         vo_tr[t] = (clearArtic ? (0.92 - 0.34 * flap) : (0.92 - 0.44 * flap)) * soft;
         pLung_tr[t] *= (clearArtic ? (0.98 - 0.24 * flap) : (1.00 - 0.38 * flap)) * soft;
         voicedBool[t] = true;
-        consAmt[pl][t] = Math.min(1.0, flap * (clearArtic ? 1.08 : 1.04));
-        consMinA[pl][t] = clearArtic ? 0.105 : 0.060;
+        consAmt[pl][t] = Math.min(1.0, flap * (clearArtic ? 1.22 : 1.04));
+        consMinA[pl][t] = clearArtic ? 0.058 : 0.060;
       } else if (mn === "glide") {
         const soft = ev.isPhraseStart ? (0.28 + 0.72 * Math.min(1, (sec - ev.a) / 0.028)) : 1.0;
         vo_tr[t] = 0.92 * soft;
@@ -1219,13 +1531,34 @@ function buildScore(text, opts = {}) {
         } else {
           chink_tr[t] = 0.36 * chinkScale;
         }
-        if (longEnd && vU > 0.58) {
-          pLung_tr[t] *= 1.0 - (ev.isUttEnd ? 0.42 : 0.20) * ((vU - 0.58) / 0.42);
+        if (longEnd && vU > (clearArtic ? 0.44 : 0.58)) {
+          const uRel = (vU - (clearArtic ? 0.44 : 0.58)) / (clearArtic ? 0.56 : 0.42);
+          const sRel = clearArtic ? (0.5 - 0.5 * Math.cos(Math.PI * Math.min(1.0, uRel))) : uRel;
+          pLung_tr[t] *= 1.0 - (ev.isUttEnd ? (clearArtic ? 0.38 : 0.42) : 0.20) * sRel;
+          if (clearArtic && ev.isUttEnd) vo_tr[t] *= 1.0 - 0.14 * sRel;
         }
       }
     }
   }
 
+  if (clearArtic) {
+    let curLung = opts.initialLung ?? 0.94;
+    for (let t = 0; t < n; t++) {
+      const ei = evIdx[t];
+      const ev = ei >= 0 ? events[ei] : null;
+      if (ev && ev.kind === "pau" && ei > 0 && ei + 1 < nEv && (ev.e - ev.a) >= 0.135) {
+        const uP = ((t + 0.5) * fpz - ev.a) / (ev.e - ev.a);
+        if (uP >= 0.22 && uP <= 0.85) {
+          curLung = Math.min(0.95, curLung + (0.58 * fpz) / Math.max(0.08, 0.63 * (ev.e - ev.a)));
+        }
+      } else if (vo_tr[t] > 0.05 || fric_tr[t] > 0.05) {
+        curLung = Math.max(0.36, curLung - (0.105 * vo_tr[t] + 0.15 * fric_tr[t]) * fpz);
+        pLung_tr[t] *= 0.89 + 0.13 * curLung;
+        if (voicedBool[t]) rd_tr[t] += 0.11 * (0.92 - curLung);
+      }
+      lung_tr[t] = curLung;
+    }
+  }
   const lipPartSm = smooth1(Array.from(lipPart_tr), 14);
   const sibPalCavSm = smooth1(Array.from(sibPalCav_tr), 14);
   for (let t = 0; t < n; t++) {
@@ -1262,8 +1595,7 @@ function buildScore(text, opts = {}) {
       }
       minTrack = smooth1(filledMin, 9);
     }
-    const smWin = clearArtic ? ((pl === "lab" || pl === "alv") ? 16 : 16) : 10;
-    const smAmt = clearArtic ? smooth1(smooth1(consAmt[pl], smWin), 11) : smooth1(consAmt[pl], 10);
+    const smAmt = clearArtic ? critDamp2(Float64Array.from(consAmt[pl]), fpz, pl === "r" ? 0.0052 : (pl === "alv" ? 0.0078 : (pl === "lab" ? 0.0075 : 0.0140)), pl === "r" ? 0.006 : (pl === "alv" || pl === "lab" ? 0.0095 : 0.0155)) : smooth1(consAmt[pl], 10);
     const loc = CONS_LOC[pl];
     const locC = loc.c + extraEpi;
     for (let t = 0; t < n; t++) {
@@ -1326,22 +1658,47 @@ function buildScore(text, opts = {}) {
   if (flatHz) {
     f0_fr = new Array(n).fill(flatHz);
   } else if (uta_hz && uta_hz.length) {
-    f0_fr = new Array(n).fill(uta_hz[0]);
     const nonPau = events.filter(e => e.kind !== "pau");
-    for (let t = 0; t < n; t++) {
-      const sec = (t + 0.5) * fpz;
-      let val = uta_hz[0];
-      for (let i = 0; i < nonPau.length; i++) {
-        if (sec >= nonPau[i].a && sec <= nonPau[i].e) { val = uta_hz[Math.min(i, uta_hz.length - 1)]; break; }
-        if (sec > nonPau[i].e) val = uta_hz[Math.min(i, uta_hz.length - 1)];
+    if (clearArtic) {
+      const lnTarget = new Float64Array(n).fill(Math.log(Math.max(80, uta_hz[0])));
+      for (let t = 0; t < n; t++) {
+        const sec = (t + 0.5) * fpz;
+        let val = uta_hz[0];
+        for (let i = 0; i < nonPau.length; i++) {
+          if (sec >= nonPau[i].a && sec <= nonPau[i].e) { val = uta_hz[Math.min(i, uta_hz.length - 1)]; break; }
+          if (sec > nonPau[i].e) val = uta_hz[Math.min(i, uta_hz.length - 1)];
+        }
+        lnTarget[t] = Math.log(Math.max(80, val));
       }
-      f0_fr[t] = val;
+      const smLn = critDamp2(lnTarget, fpz, utaPortamentoSec, utaPortamentoSec * 0.95);
+      f0_fr = new Array(n);
+      for (let t = 0; t < n; t++) {
+        f0_fr[t] = Math.exp(smLn[t]);
+        const stHigh = Math.max(0.0, 12.0 * Math.log2(f0_fr[t] / Math.max(120, hz)));
+        if (stHigh > 2.5 && voicedBool[t]) {
+          rdSm[t] = Math.min(2.05, rdSm[t] + 0.028 * (stHigh - 2.5));
+        }
+      }
+    } else {
+      f0_fr = new Array(n).fill(uta_hz[0]);
+      for (let t = 0; t < n; t++) {
+        const sec = (t + 0.5) * fpz;
+        let val = uta_hz[0];
+        for (let i = 0; i < nonPau.length; i++) {
+          if (sec >= nonPau[i].a && sec <= nonPau[i].e) { val = uta_hz[Math.min(i, uta_hz.length - 1)]; break; }
+          if (sec > nonPau[i].e) val = uta_hz[Math.min(i, uta_hz.length - 1)];
+        }
+        f0_fr[t] = val;
+      }
+      f0_fr = smooth1(f0_fr, 45);
     }
-    f0_fr = smooth1(f0_fr, 45);
   } else {
-    const [, phrases] = annotate(text);
-    const accentKw = { phrases, question: /[?？]$/.test(String(text || "").trim()) };
-    f0_fr = f0Rule(morasForRule, n, Object.assign({}, ACCENT_KAWAII, { reg: hz }, accentKw));
+    const [, phrases] = annotate(normText);
+    const isQ = /[?？]$/.test(String(normText || "").trim());
+    const accentKw = { phrases, question: isQ };
+    f0_fr = clearArtic
+      ? f0Fujisaki(morasForRule, n, fpz, { phrases, question: isQ, reg: hz })
+      : f0Rule(morasForRule, n, Object.assign({}, ACCENT_KAWAII, { reg: hz }, accentKw));
   }
 
   {
@@ -1370,13 +1727,13 @@ function buildScore(text, opts = {}) {
         if (vNow && curV === lastV && (!ev?.c || sec >= ev.cEnd)) vHold += fpz;
         else { vHold = 0.0; lastV = curV; }
         ctDrift = 0.96 * ctDrift + 0.09 * mu1;
-        const vibBloom = Math.max(0.0, Math.min(1.0, (vHold - 0.130) / 0.180));
-        vibPhase += 2.0 * Math.PI * (5.3 + 0.7 * ctDrift) * fpz;
-        microVib = 0.24 * vibBloom * Math.sin(vibPhase) + 0.85 * mu1 + 0.95 * ctDrift;
+        const vibBloom = Math.max(0.0, Math.min(1.0, (vHold - (isSinging ? 0.145 : 0.130)) / (isSinging ? 0.165 : 0.180)));
+        vibPhase += 2.0 * Math.PI * ((isSinging ? 5.45 : 5.3) + (isSinging ? 0.65 : 0.7) * ctDrift) * fpz;
+        microVib = (isSinging ? 0.31 : 0.24) * vibBloom * Math.sin(vibPhase) + (isSinging ? 0.55 : 0.85) * mu1 + (isSinging ? 0.65 : 0.95) * ctDrift;
       } else {
         microVib = 0.40 * Math.sin(2 * Math.PI * 5.6 * sec + 0.4) + mu1;
       }
-      const scLift = scoop * scoopSm[t];
+      const scLift = (isSinging && clearArtic ? 0.18 * scoop : scoop) * scoopSm[t];
       microSt[t] = cf0 + microVib + scLift;
     }
     const smMicro = smooth1(microSt, 6);
@@ -1410,7 +1767,8 @@ function buildScore(text, opts = {}) {
     burstSm, labPopSm, fricJ_tr: Int32Array.from(fricJ_tr), stopSm, sighSm,
     f0_fr: f0_fr instanceof Float64Array ? f0_fr : Float64Array.from(f0_fr),
     voicedBool: Uint8Array.from(voicedBool, v => v ? 1 : 0),
-    events
+    events,
+    finalLung: clearArtic ? lung_tr[n - 1] : 0.94
   };
 }
 
@@ -2232,6 +2590,60 @@ export function synthKuda(text, opts = {}) {
     : out44;
 
   return { samples, sr: srOut, wav: encodeWav(samples, srOut), sc };
+}
+
+
+export function synthKudaStream(text, opts = {}) {
+  return (function* () {
+    const raw = String(text || "").trim();
+    if (!raw) return;
+    const parts = raw
+      .split(/(?<=[。！？!?\n]+)/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const clauses = [];
+    for (const p of parts) {
+      if (p.length <= 28) {
+        clauses.push(p);
+      } else {
+        const sub = p.split(/(?<=[、，,])/).map((x) => x.trim()).filter(Boolean);
+        let acc = "";
+        for (const seg of sub) {
+          if (acc.length + seg.length > 26 && acc.length >= 6) {
+            clauses.push(acc);
+            acc = seg;
+          } else {
+            acc += seg;
+          }
+        }
+        if (acc) clauses.push(acc);
+      }
+    }
+
+    const baseSeed = opts.seed ?? 2024;
+    let lungState = opts.initialLung ?? 0.94;
+    for (let i = 0; i < clauses.length; i++) {
+      const clauseText = clauses[i];
+      const chunkOpts = Object.assign({}, opts, {
+        seed: baseSeed + i * 1009,
+        initialLung: lungState,
+      });
+      const res = synthKuda(clauseText, chunkOpts);
+      const endPunct = /[。！？!?]$/.test(clauseText);
+      const endLung = res.sc?.finalLung ?? 0.72;
+      lungState = Math.min(0.95, endLung + (endPunct ? 0.34 : 0.22));
+      yield {
+        index: i,
+        total: clauses.length,
+        text: clauseText,
+        samples: res.samples,
+        sr: res.sr,
+        wav: res.wav,
+        lungAfter: lungState,
+        isLast: i === clauses.length - 1,
+      };
+    }
+  })();
 }
 
 export function warmKuda() {
