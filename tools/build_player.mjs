@@ -9,9 +9,9 @@ const ROOT = path.resolve(HERE, "..");
 const OUT_DIR = process.argv[2] ? path.resolve(process.argv[2]) : ROOT;
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-const VERSION = "v0.1.4";
-const PLAYER_REV = "v0.1.4-live1";
-const VERSION_NOTE = "clear：透明声道共鳴（2.4cm喉頭管・2.0cm梨状窩・軟組織壁）＋子音純物理（両唇共調音・破擦閉鎖ゲート・軟口蓋円唇保持）";
+const VERSION = "v0.1.7";
+const PLAYER_REV = "v0.1.7-live1";
+const VERSION_NOTE = "clear v0.1.7：喉頭伸張反射の遅延ビブラート開花（短モーラ5.6Hz固定LFO撤去）";
 const PAGES_BASE = "https://poidowl.github.io/tokiko";
 const REPO_URL = "https://github.com/poidowl/tokiko";
 
@@ -399,7 +399,6 @@ const playerHtml = `<!DOCTYPE html>
   [data-preset="kawaii"].active { background: #ffa9bf; }
   [data-preset="amae"].active { background: #cab6f5; }
   [data-preset="genki"].active { background: #8addbd; }
-  [data-preset="rich"].active { background: #ffbc98; }
   [data-preset="clear"].active { background: #8ce4ff; }
   .knobs { border-radius: 12px; }
   :focus-visible { outline: 3px solid #614898; outline-offset: 1px; }
@@ -469,18 +468,6 @@ const playerHtml = `<!DOCTYPE html>
       <button class="preset-btn" type="button" data-preset="amae">amae</button>
       <button class="preset-btn" type="button" data-preset="genki">genki</button>
       <button class="preset-btn" type="button" data-preset="clear">clear</button>
-      <button class="preset-btn" type="button" data-preset="rich">rich</button>
-      <button class="preset-btn" type="button" data-preset="piano">piano</button>
-      <button class="preset-btn" type="button" data-preset="bari">bari</button>
-      <button class="preset-btn" type="button" data-preset="forte">forte</button>
-      <button class="preset-btn" type="button" data-preset="fortissimo">fortissimo</button>
-      <button class="preset-btn" type="button" data-preset="mellow">mellow</button>
-      <button class="preset-btn" type="button" data-preset="dolce">dolce</button>
-      <button class="preset-btn" type="button" data-preset="felt">felt</button>
-      <button class="preset-btn" type="button" data-preset="velvet">velvet</button>
-      <button class="preset-btn" type="button" data-preset="alto">alto</button>
-      <button class="preset-btn" type="button" data-preset="legato">legato</button>
-      <button class="preset-btn" type="button" data-preset="morbido">morbido</button>
     </div>
     <div class="tools-right">
       <button id="seedBtn" class="mini-btn" type="button" title="乱数シード切替">🎲 seed 2024</button>
@@ -537,7 +524,7 @@ const rateVal = document.getElementById("rateVal");
 const sampleBtns = Array.from(document.querySelectorAll(".sample-btn"));
 const presetBtns = Array.from(document.querySelectorAll(".preset-btn"));
 
-const BREATH_PRESET_PCT = { kawaii: 30, amae: 42, genki: 26, clear: 18, rich: 18, piano: 18, bari: 18, forte: 18, fortissimo: 18, mellow: 18, dolce: 18, felt: 18, velvet: 18, alto: 18, legato: 18, morbido: 18 };
+const BREATH_PRESET_PCT = { kawaii: 30, amae: 42, genki: 26, clear: 18 };
 
 let curPreset = "kawaii";
 let curSeed = 2024;
@@ -629,12 +616,10 @@ function synthesizeIfNeeded() {
     return cached;
   }
 
-  const presetObj = KUDA_PRESETS[opts.preset] || KUDA_PRESETS.kawaii;
-  const merged = Object.assign({}, presetObj, opts);
-  const sc = buildScore(txt, merged);
   const t0 = performance.now();
   const res = synthKuda(txt, opts);
   const synthMs = Math.max(1, Math.round(performance.now() - t0));
+  const sc = res.sc || buildScore(txt, Object.assign({}, KUDA_PRESETS[opts.preset] || KUDA_PRESETS.kawaii, opts));
 
   // Find active audio span for snappy playback & clean waveform display
   const x = res.samples;
@@ -1080,6 +1065,8 @@ window.addEventListener("resize", () => drawScope(-1));
 // Keep the first waveform empty until an explicit play or WAV export.
 updateKnobText();
 drawScope(-1);
+if (typeof requestIdleCallback === "function") requestIdleCallback(() => warmKuda(), { timeout: 120 });
+else setTimeout(warmKuda, 16);
 })();
 </script>
 </body>
