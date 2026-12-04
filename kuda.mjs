@@ -227,7 +227,6 @@ function f0Fujisaki(moras, n, fpz, opts = {}) {
   const Gp = (dt) => (dt > 0 ? alpha * alpha * dt * Math.exp(-alpha * dt) : 0.0);
   const Ga = (dt) => (dt > 0 ? 1.0 - (1.0 + beta * dt) * Math.exp(-beta * dt) : 0.0);
 
-  const lnFb = Math.log(Math.max(90.0, reg * 0.855));
   const pCmds = [];
   const aCmds = [];
 
@@ -244,7 +243,8 @@ function f0Fujisaki(moras, n, fpz, opts = {}) {
       }
     }
     const t0p = mStart.a - 0.068;
-    const Ap = hasPauBefore ? (pi === 0 ? 0.27 : 0.23) : 0.14;
+    const downstep = pi === 0 ? 1.0 : (hasPauBefore ? 0.9 : 0.84);
+    const Ap = (hasPauBefore ? (pi === 0 ? 0.3 : 0.22) : 0.14) * downstep;
     pCmds.push({ t0: t0p, Ap });
 
     const acc = rawAcc ?? 0;
@@ -254,28 +254,42 @@ function f0Fujisaki(moras, n, fpz, opts = {}) {
     let t2, Aa;
     if (acc > 0 && acc < L) {
       t2 = moras[idx[s + acc - 1]].e - 0.015;
-      Aa = acc === 1 ? 0.235 : 0.220;
+      Aa = (acc === 1 ? 0.31 : 0.29) * (pi === 0 ? 1.0 : 0.92);
     } else {
       t2 = mEnd.e + 0.035;
-      Aa = 0.135;
+      Aa = 0.16 * (pi === 0 ? 1.0 : 0.92);
     }
     if (t2 > t1 + 0.02) aCmds.push({ t1, t2, Aa });
 
     if (qf || (question && pi === phrases.length - 1)) {
-      aCmds.push({ t1: Math.max(mStart.a, mEnd.e - 0.115), t2: mEnd.e + 0.18, Aa: 0.30 });
+      aCmds.push({ t1: Math.max(mStart.a, mEnd.e - 0.115), t2: mEnd.e + 0.18, Aa: 0.34 });
     }
   }
 
+  const uStart = moras[idx[0]].a;
+  const uSpan = Math.max(0.4, moras[idx[idx.length - 1]].e - uStart);
+  const lnArr = new Float64Array(n);
   for (let t = 0; t < n; t++) {
     const sec = (t + 0.5) * fpz;
-    let lnF0 = lnFb;
+    const prog = Math.max(0.0, Math.min(1.0, (sec - uStart) / uSpan));
+    let lnF0 = -0.13 * prog;
     for (let p = 0; p < pCmds.length; p++) lnF0 += pCmds[p].Ap * Gp(sec - pCmds[p].t0);
     for (let k = 0; k < aCmds.length; k++) {
       const c = aCmds[k];
       lnF0 += c.Aa * (Ga(sec - c.t1) - Ga(sec - c.t2));
     }
-    out[t] = Math.exp(lnF0);
+    lnArr[t] = lnF0;
   }
+  // Anchor voiced geometric mean to target register so fundamental H1 resonates warmly in the 220-340 Hz chest/pharyngeal band
+  let lnSum = 0.0, lnCnt = 0;
+  for (const j of idx) {
+    const m = moras[j];
+    const t0 = Math.max(0, Math.floor((m.b || m.a) / fpz));
+    const t1 = Math.min(n - 1, Math.ceil(m.e / fpz));
+    for (let t = t0; t <= t1; t++) { lnSum += lnArr[t]; lnCnt++; }
+  }
+  const shiftLn = Math.log(Math.max(90.0, reg * 1.012)) - (lnCnt > 0 ? lnSum / lnCnt : 0.0);
+  for (let t = 0; t < n; t++) out[t] = Math.exp(lnArr[t] + shiftLn);
   return out;
 }
 
@@ -327,21 +341,21 @@ const SIN_J = 15;
 const PIR_J = 4;
 
 const neon = { hz: 296.0, smile: 0.54, rd_base: 1.40, rd_tail: 2.14, scoop: 1.54, asp: 0.044, aspMid: 0.178, rate: 1.00 };
-// Carbon is the main voice (v0.2.0: critDamp2 Task-Dynamic articulation, Fujisaki F0 prosody, lung-reservoir inspiratory breath, accentLung 0.305).
+// Carbon is the main voice (v0.2.1: Fujisaki F0 H1 register anchor + tracheal/pharyngeal/sternum low-end body resonance on v0.2.0 physics).
 const carbon = {
   ...neon,
   epiLen: 6, epiArea: 0.20, epiFlare: 0.26, pharOpen: 1.66, mpLen: 5, sinOnNasal: true,
   wallLoss: 0.9996, cheekLoss: 0.9995, epiLoss: 0.9997, orificeVisc: 0.010,
-  fleshYield: 0.110, neckRad: 0.066, thoraxRad: 0.021,
+  fleshYield: 0.110, neckRad: 0.09, thoraxRad: 0.038,
   rgClosed: 0.954, rgOpenDrop: 0.140,
-  rd_base: 1.36, rd_tail: 2.02, oqFloor: 0.64,
+  rd_base: 1.4, rd_tail: 2.02, oqFloor: 0.66,
   closureSharpness: 1.76, returnTimeScale: 0.77,
   chinkScale: 0.27, asp: 0.024, aspMid: 0.068, syncAsp: true,
   jitterScale: 0.22, epiSway: 0.028,
-  accentLung: 0.305, agcDepth: 0.00,
+  accentLung: 0.34, agcDepth: 0.00,
   mucosalRing: true, mucosalDetune: 1.000, mucosalDirect: 0.70, mucosalDrive: 0.18, mucosalFb: 0.14,
   mucosalCutoffHz: 2450, mucosalOctave: 0.08, mucosalThird: 0.055, mucosalAttackMs: 46,
-  chestBody: 0.82, voiceAttackMs: 74,
+  chestBody: 1.36, voiceAttackMs: 74,
   viscAlpha: 0.91, roomScale: 0.05,
   vowelContrast: 1.02, clearArtic: true,
 };
@@ -1753,8 +1767,8 @@ function buildScore(text, opts = {}) {
       const st = Math.max(-4.5, Math.min(6.0, 12.0 * Math.log2(Math.max(70, f0Macro[t]) / Math.max(70, medF0))));
       effortGain[t] = Math.max(0.55, 1.0 + aLung * st);
       if (voicedBool[t]) {
-        rdSm[t] = Math.max(0.92, rdSm[t] - 0.042 * st);
-        chinkSm[t] = Math.max(0.04, chinkSm[t] * (1.0 - 0.055 * st));
+        rdSm[t] = Math.max(0.92, rdSm[t] - (clearArtic ? 0 : 0.042) * st);
+        chinkSm[t] = Math.max(0.04, chinkSm[t] * (1.0 - (clearArtic ? 0 : 0.055) * st));
       }
     }
     const smEffort = smooth1(effortGain, 16);
@@ -1948,7 +1962,7 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
   const mucFilterDelay = mucosalRing ? Math.min(12.0, 0.15 + (1.0 - mucAlpha) / Math.max(0.08, mucAlpha)) : 0.0;
   const mucExcRise = mucosalAttackMs > 0.0 ? (1.0 / (mucosalAttackMs * 0.001 * wgSR)) : 1.0;
   let bodyLow = 0.0;
-  const bodyAlpha = chestBody > 0.0 ? (1.0 - Math.exp(-2.0 * Math.PI * 510.0 / wgSR)) : 0.0;
+  const bodyAlpha = chestBody > 0.0 ? (1.0 - Math.exp(-2.0 * Math.PI * 385 / wgSR)) : 0.0;
   let attackPhase = voiceAttackMs > 0.0 ? 0.0 : 1.0;
   const attackRise = voiceAttackMs > 0.0 ? (1.0 / (voiceAttackMs * 0.001 * wgSR)) : 1.0;
 
@@ -2393,8 +2407,9 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
         Rn[jFleshOr] -= dOr; Ln[jFleshOr] -= dOr;
       }
       const pPhar = 0.5 * (R[jWallPh] + L[jWallPh]);
-      wallLp1 = 0.020 * pPhar + 0.980 * wallLp1;
-      wallLp2 = 0.020 * wallLp1 + 0.980 * wallLp2;
+      const wAlp = mucosalRing ? 0.029 : 0.020;
+      wallLp1 += wAlp * (pPhar - wallLp1);
+      wallLp2 += wAlp * (wallLp1 - wallLp2);
       let pThx = 0.0;
       if (thoraxRad > 0.0) {
         const thxExc = vo * pLung * (0.12 * wPrev + 0.88 * (uGlot * uGlot - 0.12));
@@ -2402,7 +2417,9 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
         thxY2 = thxY1; thxY1 = thxY0;
         pThx = thoraxRad * thxY0;
       }
-      const pWall = (stopW * 0.048 + neckRad * (1.0 - stopW)) * vo * wallLp2 + pThx;
+      const voNeck = mucosalRing ? (vo * vo * vo) : vo;
+      const thxGate = mucosalRing ? (vo * vo) : 1.0;
+      const pWall = (stopW * 0.048 * vo + neckRad * (1.0 - stopW) * voNeck) * wallLp2 + pThx * thxGate;
 
       const r0 = R, l0 = L; R = Rn; Rn = r0; L = Ln; Ln = l0;
 
