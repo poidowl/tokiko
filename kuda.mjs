@@ -206,7 +206,7 @@ const PIR_J = 4;
 const kawaii = { hz: 296.0, smile: 0.54, rd_base: 1.40, rd_tail: 2.14, scoop: 1.54, asp: 0.044, aspMid: 0.178, rate: 1.00 };
 export const KUDA_PRESETS = {
   kawaii,
-  astra: { ...kawaii, oralGlideMs: 55, velumGlideMs: 95, epiLen: 5, epiArea: 0.34, closureSharpness: 1.4, returnTimeScale: 0.88 },
+  astra: { ...kawaii, oralGlideMs: 55, velumGlideMs: 95, clearArtic: true, voiceAttackMs: 80, softHandoff: true, accentLung: 0.055, epiLen: 5, epiArea: 0.34, closureSharpness: 1.4, returnTimeScale: 0.88 },
   clear: {
     ...kawaii,
     epiLen: 6, epiArea: 0.30, pharOpen: 1.35, mpLen: 5, sinOnNasal: true,
@@ -1389,6 +1389,7 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
   const mucosalRing = cfg[17] > 0.5, mucosalDirect = cfg[18], mucosalDrive = cfg[19], mucosalFb = cfg[20];
   const mucosalCutoffHz = cfg[21], mucosalOctave = cfg[22], mucosalThird = cfg[23], mucosalAttackMs = cfg[24];
   const chestBody = cfg[25], voiceAttackMs = cfg[26];
+  const softHandoff = cfg[27] > 0;
 
   let R = new Float64Array(M_cur), L = new Float64Array(M_cur);
   let Rn = new Float64Array(M_cur), Ln = new Float64Array(M_cur);
@@ -1606,7 +1607,7 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
 
       let attEnv = 1.0;
       if (voiceAttackMs > 0.0) {
-        const deltaAtt = (vo > 0.28 && stopW < 0.42) ? attackRise : -4.2 * attackRise;
+        const deltaAtt = (vo > 0.28 && stopW < 0.42) ? attackRise : -(softHandoff ? 1.0 : 4.2) * attackRise;
         attackPhase += deltaAtt;
         if (attackPhase > 1.0) attackPhase = 1.0; else if (attackPhase < 0.0) attackPhase = 0.0;
         attEnv = attackPhase * attackPhase * (3.0 - 2.0 * attackPhase);
@@ -1631,14 +1632,17 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
         const idxS = xSin | 0;
         gp = bern + chinkAmp * (SIN_PI_LUT[idxS] + (SIN_PI_LUT[idxS + 1] - SIN_PI_LUT[idxS]) * (xSin - idxS));
       }
-      lpRet1 = (1.0 - aTa1) * gp + aTa1 * lpRet1;
+      // While voicing settles, let the glottal return round the first few pulses.
+      const softReturn = softHandoff ? 1 - attEnv : 0;
+      const onsetTa = aTa1 + softReturn * (0.96 - aTa1);
+      lpRet1 = (1.0 - onsetTa) * gp + onsetTa * lpRet1;
       lpRet2 = (1.0 - aTa2) * lpRet1 + aTa2 * lpRet2;
 
       const lx = L[0] * 1.3;
       const lxCl = lx > 3.0 ? 3.0 : (lx < -3.0 ? -3.0 : lx);
       const lx2 = lxCl * lxCl;
       const pLoad = lxCl * (27.0 + lx2) / (27.0 + 9.0 * lx2);
-      const onsetScale = voiceAttackMs > 0.0 ? (0.14 + 0.86 * attEnv) : 1.0;
+      const onsetScale = voiceAttackMs > 0.0 ? (softHandoff ? 0.30 + 0.70 * attEnv : 0.14 + 0.86 * attEnv) : 1.0;
       const uGlot = vo * onsetScale * pLung * (1.0 + jitterScale * cycShim) * lpRet2 * (1.0 - 0.08 * pLoad);
 
       let t = 0;
@@ -1953,7 +1957,7 @@ export function synthKuda(text, opts = {}) {
   const AFlat = new Float64Array(n * M_cur);
   for (let t = 0; t < n; t++) AFlat.set(sc.A_tr[t], t * M_cur);
 
-  const cfg = new Float64Array(27);
+  const cfg = new Float64Array(28);
   cfg[0]  = merged.seed;
   cfg[1]  = merged.asp;
   cfg[2]  = merged.aspMid;
@@ -1981,6 +1985,7 @@ export function synthKuda(text, opts = {}) {
   cfg[24] = merged.mucosalAttackMs;
   cfg[25] = merged.chestBody;
   cfg[26] = merged.voiceAttackMs;
+  cfg[27] = merged.softHandoff ? 1 : 0;
 
   const closureLut = getClosureLut(closureExponent);
   const rawOut = new Float32Array(N);
