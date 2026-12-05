@@ -341,7 +341,7 @@ const SIN_J = 15;
 const PIR_J = 4;
 
 const neon = { hz: 296.0, smile: 0.54, rd_base: 1.40, rd_tail: 2.14, scoop: 1.54, asp: 0.044, aspMid: 0.178, rate: 1.00 };
-// Carbon is the main voice (v0.2.4 Sakura Wood Traverso: Benade porous-wood 2-pole harmonic bore, Coltman air-jet embouchure chiff, delayed flute vibrato, & chest/pharyngeal warmth).
+// Carbon is the main voice (v0.2.6 Sakura Wood Traverso: Benade porous-wood 2-pole harmonic bore, Coltman air-jet embouchure chiff, delayed flute vibrato, & chest/pharyngeal warmth).
 const carbon = {
   ...neon,
   smile: 0.57,
@@ -951,9 +951,11 @@ function buildScore(text, opts = {}) {
   if (homorganicLab) {
     VAREA.u_cor = new Float64Array(M_cur);
     VAREA.a_front = new Float64Array(M_cur);
+    VAREA.o_cor = new Float64Array(M_cur);
     for (let j = 0; j < M_cur; j++) {
       VAREA.u_cor[j] = 0.76 * VAREA.u[j] + 0.24 * VAREA.e[j];
       VAREA.a_front[j] = 0.80 * VAREA.a[j] + 0.20 * VAREA.e[j];
+      VAREA.o_cor[j] = 0.76 * VAREA.o[j] + 0.24 * VAREA.e[j];
     }
   }
 
@@ -1034,7 +1036,8 @@ function buildScore(text, opts = {}) {
         const nxtE = i + 1 < nEv ? events[i + 1] : null;
         const isDiphthongAi = homorganicLab && e.v === "a" && nxtE && nxtE.kind === "CV" && !nxtE.c && (nxtE.v === "i" || nxtE.v === "e");
         const isCoronalSu = homorganicLab && e.v === "u" && (e.c === "s" || e.c === "z" || e.c === "ts");
-        const vKey = isDiphthongAi ? "a_front" : (isCoronalSu ? "u_cor" : e.v);
+        const isInterCoronalO = homorganicLab && e.v === "o" && !e.isPhraseEnd && PLACE[e.c] === "alv" && nxtE && nxtE.kind === "CV" && PLACE[nxtE.c] === "alv";
+        const vKey = isDiphthongAi ? "a_front" : (isCoronalSu ? "u_cor" : (isInterCoronalO ? "o_cor" : e.v));
         vAnchors.push({ v: vKey, t0: transStart, t1: transEnd, holdEnd: e.e });
       }
     }
@@ -1069,6 +1072,14 @@ function buildScore(text, opts = {}) {
       const ei = evIdx[t];
       const ev = ei >= 0 ? events[ei] : null;
       let cPostKey = null, cPostW = 0.0, palW = 0.0;
+      if (homorganicLab && ev && ev.kind === "CV" && ev.v === "u" && sec >= ev.cEnd && (ev.e - sec) < 0.028) {
+        const nxtE = ei + 1 < nEv ? events[ei + 1] : null;
+        if (nxtE && nxtE.kind === "CV" && nxtE.c === "n") {
+          cPostKey = "alv";
+          const uAnt = 1.0 - (ev.e - sec) / 0.028;
+          cPostW = 0.44 * (0.5 - 0.5 * Math.cos(Math.PI * Math.max(0.0, Math.min(1.0, uAnt))));
+        }
+      }
       if (ev) {
         if (homorganicLab && ev.kind === "Q" && ev.nextPlace && CPOST[ev.nextPlace]) {
           cPostKey = ev.nextPlace;
@@ -1440,7 +1451,8 @@ function buildScore(text, opts = {}) {
       const u = (sec - ev.a) / Math.max(0.005, ev.cEnd - ev.a);
       if (isPalSib) sibPalCav_tr[t] = 1.0;
       const isRoundedVel = clearArtic && pl === "vel" && (ev.v === "o" || ev.v === "u");
-      if (pl !== "lab" && pl !== "glot" && !isRoundedVel) lipPart_tr[t] = 1.0;
+      const isRoundedAlv = homorganicLab && pl === "alv" && !VOICELESS.has(ev.c) && !isAlvSib && mn !== "affr" && (ev.v === "o" || ev.v === "u");
+      if (pl !== "lab" && pl !== "glot" && !isRoundedVel && !isRoundedAlv) lipPart_tr[t] = 1.0;
 
       if (pl === "glot") {
         vo_tr[t] = u > 0.78 ? (u - 0.78) / 0.22 : 0.0;
@@ -1693,7 +1705,8 @@ function buildScore(text, opts = {}) {
             vel_tr[t] = Math.max(vel_tr[t], 0.52 * (0.5 + 0.5 * Math.cos(Math.PI * ((sec - ev.cEnd) / 0.028))));
           }
           if (nxtEv && (nxtEv.kind === "N" || (nxtEv.kind === "CV" && MANNER[nxtEv.c] === "nas")) && (ev.e - sec) < 0.030) {
-            vel_tr[t] = Math.max(vel_tr[t], 0.50 * (0.5 - 0.5 * Math.cos(Math.PI * (1.0 - (ev.e - sec) / 0.030))));
+            const antVelAmp = (homorganicLab && ev.v === "u" && nxtEv.kind === "CV") ? 0.08 : 0.50;
+            vel_tr[t] = Math.max(vel_tr[t], antVelAmp * (0.5 - 0.5 * Math.cos(Math.PI * (1.0 - (ev.e - sec) / 0.030))));
           }
         } else {
           onsetRamp = afterSoftC ? Math.min(1.0, 0.45 + 1.45 * vU) : (afterVL ? Math.min(1.0, 0.66 + 1.40 * vU) : (afterGlide && ev.isPhraseStart ? Math.min(0.92, 0.72 + 0.35 * vU) : Math.min(1.0, 0.90 + 0.30 * vU)));
@@ -2117,7 +2130,7 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
   let pH1 = 0.0, pH2 = 0.0, pH3 = 0.0, pW0 = 0.0, pW1 = 0.0, pW2 = 0.0, pL1 = 0.0, pL2 = 0.0;
   let bHp = 0.0, bWPrev = 0.0, bLp1 = 0.0, bLp2 = 0.0;
   let wallLp1 = 0.0, wallLp2 = 0.0;
-  let thxY1 = 0.0, thxY2 = 0.0;
+  let thxY1 = 0.0, thxY2 = 0.0, thxDc1 = 0.0, thxDc2 = 0.0;
   const thxW0 = 2.0 * Math.PI * 138.0 / (2 * SR);
   const thxR = Math.exp(-thxW0 / 2.4);
   const thxA1 = 2.0 * thxR * Math.cos(thxW0), thxA2 = -thxR * thxR;
@@ -2638,10 +2651,21 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
       wallLp2 += wAlp * (wallLp1 - wallLp2);
       let pThx = 0.0;
       if (thoraxRad > 0.0) {
-        const thxExc = vo * pLung * (0.12 * wPrev + 0.88 * (uGlot * uGlot - 0.12));
-        const thxY0 = thxGain * thxExc + thxA1 * thxY1 + thxA2 * thxY2;
-        thxY2 = thxY1; thxY1 = thxY0;
-        pThx = thoraxRad * thxY0;
+        if (woodPole > 0.0) {
+          const rawThx = vo * pLung * (0.88 * uGlot * uGlot);
+          thxDc1 += 0.0078 * (rawThx - thxDc1);
+          const acThx = rawThx - thxDc1;
+          thxDc2 += 0.0078 * (acThx - thxDc2);
+          const thxExc = acThx - thxDc2;
+          const thxY0 = thxGain * thxExc + thxA1 * thxY1 + thxA2 * thxY2;
+          thxY2 = thxY1; thxY1 = thxY0;
+          pThx = thoraxRad * thxY0;
+        } else {
+          const thxExc = vo * pLung * (0.12 * wPrev + 0.88 * (uGlot * uGlot - 0.12));
+          const thxY0 = thxGain * thxExc + thxA1 * thxY1 + thxA2 * thxY2;
+          thxY2 = thxY1; thxY1 = thxY0;
+          pThx = thoraxRad * thxY0;
+        }
       }
       const voNeck = mucosalRing ? (vo * vo * vo) : vo;
       const thxGate = mucosalRing ? (vo * vo) : 1.0;

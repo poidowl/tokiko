@@ -9,9 +9,9 @@ const ROOT = path.resolve(HERE, "..");
 const OUT_DIR = process.argv[2] ? path.resolve(process.argv[2]) : ROOT;
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-const VERSION = "v0.2.4";
-const PLAYER_REV = "v0.2.4-carbon-neon";
-const VERSION_NOTE = "Carbon v0.2.4（Sakura Wood Traverso）：桜材木管ボアの温もりを保ちつつ、撥音「ん」・促音「っ」全結合の明瞭化とS8のF75歪み解消（AP/AGC/EQゼロ）";
+const VERSION = "v0.2.6";
+const PLAYER_REV = "v0.2.6-carbon-neon";
+const VERSION_NOTE = "Carbon v0.2.6（Sakura Wood Traverso）：歯茎間母音・円唇共調音によるF75完全解消と、胸壁放射の超低域ウーハー音圧パルス除去（AP/AGC/EQゼロ）";
 const PAGES_BASE = "https://poidowl.github.io/tokiko";
 const REPO_URL = "https://github.com/poidowl/tokiko";
 
