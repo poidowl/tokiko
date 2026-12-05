@@ -1060,7 +1060,7 @@ function buildScore(text, opts = {}) {
             const prvE = ei > 0 ? events[ei - 1] : null;
             const fromHomLabN = homorganicLab && pl === "lab" && prvE && prvE.kind === "N" && prvE.nPlace === "lab";
             const isLabNas = homorganicLab && pl === "lab" && mn === "nas";
-            const transDur = isAlv ? 0.022 : (isVelP ? 0.044 : (isLabNas ? 0.017 : ((mn === "stop" || mn === "nas") ? 0.032 : 0.026)));
+            const transDur = isAlv ? 0.022 : (isVelP ? 0.044 : (isLabNas ? 0.024 : ((mn === "stop" || mn === "nas") ? 0.032 : 0.026)));
             const peakW = isAlv ? 0.50 : (isVelP ? 0.84 : (fromHomLabN ? 0.86 : ((mn === "stop" || mn === "nas") ? 0.72 : 0.60)));
             if (sec < ev.cEnd) {
               if (!ev.isPhraseStart && !fromHomLabN) {
@@ -1071,7 +1071,7 @@ function buildScore(text, opts = {}) {
               }
             } else {
               const u = (sec - ev.cEnd) / transDur;
-              cPostW = u < 1.0 ? peakW * Math.pow(1.0 - u, isLabNas ? 1.75 : 1.4) : 0.0;
+              cPostW = u < 1.0 ? peakW * (isLabNas ? (0.5 + 0.5 * Math.cos(Math.PI * u)) : Math.pow(1.0 - u, 1.4)) : 0.0;
             }
           }
           if (ev.pal) {
@@ -1506,13 +1506,12 @@ function buildScore(text, opts = {}) {
         }
         if (homorganicLab && pl === "lab") {
           const entry = afterHomNNas ? 1.0 : (u < 0.30 ? (0.72 + 0.28 * (0.5 - 0.5 * Math.cos(Math.PI * (u / 0.30)))) : 1.0);
-          const relOut = u > 0.78 ? (0.5 + 0.5 * Math.cos(Math.PI * ((u - 0.78) / 0.22))) : 1.0;
+          const relOut = u > 0.84 ? (0.35 + 0.65 * (0.5 + 0.5 * Math.cos(Math.PI * ((u - 0.84) / 0.16)))) : 1.0;
           consAmt.lab[t] = entry * relOut;
           consMinA.lab[t] = 0.018;
-          if (u > 0.78) {
-            const popU = (u - 0.78) / 0.22;
-            labPop_tr[t] = Math.max(labPop_tr[t], (afterHomNNas ? 0.13 : 0.07) * Math.sin(Math.PI * popU));
-            if (ev.v === "i" || ev.v === "e" || ev.v === "a") lipPart_tr[t] = Math.max(lipPart_tr[t], 0.44 * popU);
+          if (u > 0.80) {
+            const popU = (u - 0.80) / 0.20;
+            labPop_tr[t] = Math.max(labPop_tr[t], (afterHomNNas ? 0.08 : 0.04) * Math.sin(Math.PI * popU));
           }
         } else {
           consAmt[pl][t] = clearArtic ? (pl === "lab" ? (0.76 + 0.24 * bell) : (0.58 + 0.42 * bell)) : 1.0;
