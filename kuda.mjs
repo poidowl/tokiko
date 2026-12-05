@@ -341,7 +341,7 @@ const SIN_J = 15;
 const PIR_J = 4;
 
 const neon = { hz: 296.0, smile: 0.54, rd_base: 1.40, rd_tail: 2.14, scoop: 1.54, asp: 0.044, aspMid: 0.178, rate: 1.00 };
-// Carbon is the main voice (v0.2.2 Sakura Wood Traverso: Benade porous-wood 2-pole harmonic bore, Coltman air-jet embouchure chiff, delayed flute vibrato, & chest/pharyngeal warmth).
+// Carbon is the main voice (v0.2.3 Sakura Wood Traverso: Benade porous-wood 2-pole harmonic bore, Coltman air-jet embouchure chiff, delayed flute vibrato, & chest/pharyngeal warmth).
 const carbon = {
   ...neon,
   smile: 0.57,
@@ -359,7 +359,7 @@ const carbon = {
   chestBody: 1.37, voiceAttackMs: 82,
   fluteMode: 0.88, fluteBias: 0.22, fluteChiff: 1.28, fluteVib: 0.86, woodPole: 0.34,
   viscAlpha: 0.91, roomScale: 0.05,
-  vowelContrast: 1.02, clearArtic: true,
+  vowelContrast: 1.02, clearArtic: true, homorganicLab: true,
 };
 const amae = { hz: 286.0, smile: 0.48, rd_base: 1.54, rd_tail: 2.28, scoop: 1.68, asp: 0.050, aspMid: 0.195, rate: 1.08 };
 const genki = { hz: 306.0, smile: 0.60, rd_base: 1.38, rd_tail: 2.06, scoop: 1.35, asp: 0.044, aspMid: 0.182, rate: 0.95 };
@@ -941,6 +941,7 @@ function buildScore(text, opts = {}) {
   const M_cur = M + extraEpi;
   const chinkScale = opts.chinkScale ?? 1.0;
   const clearArtic = Boolean(opts.clearArtic);
+  const homorganicLab = Boolean(opts.homorganicLab);
   const VAREA = {};
   for (const v of ["a", "i", "u", "e", "o", ""]) VAREA[v] = buildVowelArea(v, smile, opts.vowelContrast, epiLen, opts.epiArea ?? 0.33, opts.pharOpen ?? 1, opts.epiFlare ?? 0);
   const CPOST = buildConsPostures(epiLen, (opts.epiArea ?? 0.33) + 0.03, clearArtic);
@@ -991,8 +992,15 @@ function buildScore(text, opts = {}) {
       const e = events[i];
       if (e.kind === "pau") continue;
       if (e.v) {
-        const transStart = Math.max(0, e.a - 0.024);
-        const transEnd = Math.max(transStart + 0.028, e.c ? e.cEnd + 0.006 : e.a + 0.032);
+        const prevE = i > 0 ? events[i - 1] : null;
+        const afterPause = homorganicLab && prevE && prevE.kind === "pau";
+        const afterLabN = homorganicLab && prevE && prevE.kind === "N" && prevE.nPlace === "lab" && PLACE[e.c] === "lab";
+        const transStart = afterPause
+          ? Math.max(prevE.a + 0.02, e.a - 0.110)
+          : (afterLabN ? Math.max(0, prevE.a + 0.52 * (prevE.e - prevE.a)) : Math.max(0, e.a - 0.024));
+        const transEnd = afterPause
+          ? Math.max(transStart + 0.036, e.a - 0.028)
+          : (afterLabN ? Math.max(transStart + 0.032, e.cEnd + 0.008) : Math.max(transStart + 0.028, e.c ? e.cEnd + 0.006 : e.a + 0.032));
         vAnchors.push({ v: e.v, t0: transStart, t1: transEnd, holdEnd: e.e });
       }
     }
@@ -1030,7 +1038,9 @@ function buildScore(text, opts = {}) {
       if (ev) {
         if (ev.kind === "N" && ev.nPlace && CPOST[ev.nPlace]) {
           cPostKey = ev.nPlace;
-          cPostW = 0.68;
+          const nxtE = ei + 1 < nEv ? events[ei + 1] : null;
+          const homLab = homorganicLab && ev.nPlace === "lab" && nxtE && nxtE.kind === "CV" && PLACE[nxtE.c] === "lab";
+          cPostW = homLab ? 0.86 : 0.68;
         } else if (ev.kind === "CV" && ev.c) {
           const pl = effPlace(ev.c, ev.v, ev.pal);
           const mn = MANNER[ev.c];
@@ -1047,10 +1057,13 @@ function buildScore(text, opts = {}) {
             cPostKey = pl;
             const isAlv = pl === "alv";
             const isVelP = pl === "vel" || pl === "velA" || pl === "velF";
-            const transDur = isAlv ? 0.022 : (isVelP ? 0.044 : ((mn === "stop" || mn === "nas") ? 0.032 : 0.026));
-            const peakW = isAlv ? 0.50 : (isVelP ? 0.84 : ((mn === "stop" || mn === "nas") ? 0.72 : 0.60));
+            const prvE = ei > 0 ? events[ei - 1] : null;
+            const fromHomLabN = homorganicLab && pl === "lab" && prvE && prvE.kind === "N" && prvE.nPlace === "lab";
+            const isLabNas = homorganicLab && pl === "lab" && mn === "nas";
+            const transDur = isAlv ? 0.022 : (isVelP ? 0.044 : (isLabNas ? 0.017 : ((mn === "stop" || mn === "nas") ? 0.032 : 0.026)));
+            const peakW = isAlv ? 0.50 : (isVelP ? 0.84 : (fromHomLabN ? 0.86 : ((mn === "stop" || mn === "nas") ? 0.72 : 0.60)));
             if (sec < ev.cEnd) {
-              if (!ev.isPhraseStart) {
+              if (!ev.isPhraseStart && !fromHomLabN) {
                 const entryU = Math.min(1.0, (sec - ev.a) / Math.min(0.020, Math.max(0.010, 0.5 * (ev.cEnd - ev.a))));
                 cPostW = peakW * (0.45 + 0.55 * (0.5 - 0.5 * Math.cos(Math.PI * entryU)));
               } else {
@@ -1058,7 +1071,7 @@ function buildScore(text, opts = {}) {
               }
             } else {
               const u = (sec - ev.cEnd) / transDur;
-              cPostW = u < 1.0 ? peakW * Math.pow(1.0 - u, 1.4) : 0.0;
+              cPostW = u < 1.0 ? peakW * Math.pow(1.0 - u, isLabNas ? 1.75 : 1.4) : 0.0;
             }
           }
           if (ev.pal) {
@@ -1311,12 +1324,27 @@ function buildScore(text, opts = {}) {
     if (ev.kind === "N") {
       const uN = (sec - ev.a) / Math.max(0.01, ev.e - ev.a);
       const bellN = Math.sin(Math.PI * Math.min(1.0, 0.12 + 0.78 * uN));
+      const npl = ev.nPlace || "uvl";
+      const nxtEv = ei + 1 < nEv ? events[ei + 1] : null;
+      const nxtMn = (nxtEv && nxtEv.kind === "CV" && nxtEv.c) ? MANNER[nxtEv.c] : null;
+      const homLabHold = homorganicLab && npl === "lab" && nxtEv && nxtEv.kind === "CV" && PLACE[nxtEv.c] === "lab" && (nxtMn === "stop" || nxtMn === "nas");
+      const preOralStop = homorganicLab && nxtEv && nxtEv.kind === "CV" && nxtMn === "stop";
       vo_tr[t] = clearArtic ? 0.86 : 0.84;
       voicedBool[t] = true;
-      vel_tr[t] = clearArtic ? (0.85 + 0.70 * bellN) : 1.85;
-      const npl = ev.nPlace || "uvl";
-      consAmt[npl][t] = clearArtic ? (0.62 + 0.38 * bellN) : 1.0;
-      consMinA[npl][t] = clearArtic ? 0.016 : 0.010;
+      if (preOralStop && uN > 0.70) {
+        const vClose = 0.5 + 0.5 * Math.cos(Math.PI * Math.min(1.0, (uN - 0.70) / 0.30));
+        vel_tr[t] = (0.85 + 0.70 * bellN) * vClose;
+      } else {
+        vel_tr[t] = clearArtic ? (0.85 + 0.70 * bellN) : 1.85;
+      }
+      if (homLabHold) {
+        const sealIn = uN < 0.28 ? (0.5 - 0.5 * Math.cos(Math.PI * (uN / 0.28))) : 1.0;
+        consAmt.lab[t] = 0.64 + 0.36 * sealIn;
+        consMinA.lab[t] = 0.018;
+      } else {
+        consAmt[npl][t] = clearArtic ? (0.62 + 0.38 * bellN) : 1.0;
+        consMinA[npl][t] = clearArtic ? 0.016 : 0.010;
+      }
       if (npl === "alv") lipPart_tr[t] = 0.8;
       rd_tr[t] = rd_base + (clearArtic ? 0.20 : 0.14);
       pLung_tr[t] *= (clearArtic ? 0.76 : 1.14);
@@ -1356,13 +1384,15 @@ function buildScore(text, opts = {}) {
         const isVL = VOICELESS.has(ev.c);
         const isVel = pl === "vel" || pl === "velA" || pl === "velF";
         const holdEnd = isVL ? (isVel ? 0.50 : 0.56) : (clearArtic && isVel ? 0.52 : 0.60);
+        const prevStopEv = ei > 0 ? events[ei - 1] : null;
+        const afterHomNStop = homorganicLab && prevStopEv && prevStopEv.kind === "N" && prevStopEv.nPlace === pl;
         if (u < holdEnd) {
-          const closeRamp = (clearArtic && !ev.isPhraseStart) ? (0.5 - 0.5 * Math.cos(Math.PI * Math.min(1.0, u / 0.28))) : 1.0;
+          const closeRamp = (clearArtic && !ev.isPhraseStart && !afterHomNStop) ? (0.5 - 0.5 * Math.cos(Math.PI * Math.min(1.0, u / 0.28))) : 1.0;
           vo_tr[t] = isVL ? (clearArtic && !ev.isPhraseStart && u < 0.16 ? 0.38 * (1.0 - u / 0.16) : 0.0) : (clearArtic ? (0.52 - 0.18 * closeRamp) : 0.32);
           if (!isVL) { voicedBool[t] = true; pLung_tr[t] *= (clearArtic ? 0.86 : 0.80); }
           consAmt[pl][t] = clearArtic ? (0.55 + 0.45 * closeRamp) : 1.0;
           consMinA[pl][t] = clearArtic ? (isVL ? (0.005 + 0.04 * (1.0 - closeRamp)) : 0.012) : 0.005;
-          stop_tr[t] = clearArtic ? (isVL ? (u > 0.18 ? 1.0 : u / 0.18) : (u > 0.20 && u < holdEnd - 0.06 ? 0.92 : 0.45 * closeRamp)) : 1.0;
+          stop_tr[t] = clearArtic ? (isVL ? ((afterHomNStop || u > 0.18) ? 1.0 : u / 0.18) : (afterHomNStop ? 0.94 : (u > 0.20 && u < holdEnd - 0.06 ? 0.92 : 0.45 * closeRamp))) : 1.0;
           fricJ_tr[t] = CONS_LOC[pl].inj;
         } else {
           const rel = (u - holdEnd) / (1.0 - holdEnd);
@@ -1462,13 +1492,32 @@ function buildScore(text, opts = {}) {
           fricJ_tr[t] = CONS_LOC[pl].inj;
         }
       } else if (mn === "nas") {
+        const prevNasEv = ei > 0 ? events[ei - 1] : null;
+        const afterHomNNas = homorganicLab && pl === "lab" && prevNasEv && prevNasEv.kind === "N" && prevNasEv.nPlace === "lab";
         const soft = ev.isPhraseStart ? (clearArtic ? (0.28 + 0.72 * Math.min(1, (sec - ev.a) / 0.045)) : (0.35 + 0.65 * Math.min(1, (sec - ev.a) / 0.024))) : 1.0;
         const bell = Math.sin(Math.PI * Math.min(1.0, 0.10 + 0.82 * u));
         vo_tr[t] = (clearArtic ? 0.86 : 0.84) * soft;
         voicedBool[t] = true;
-        vel_tr[t] = clearArtic ? (0.85 + 0.70 * bell) : 1.85;
-        consAmt[pl][t] = clearArtic ? (pl === "lab" ? (0.76 + 0.24 * bell) : (0.58 + 0.42 * bell)) : 1.0;
-        consMinA[pl][t] = clearArtic ? (pl === "lab" ? 0.016 : 0.046) : 0.010;
+        if (homorganicLab && pl === "lab" && u > 0.66) {
+          const velRel = 0.5 + 0.5 * Math.cos(Math.PI * Math.min(1.0, (u - 0.66) / 0.34));
+          vel_tr[t] = (0.85 + 0.70 * bell) * velRel;
+        } else {
+          vel_tr[t] = clearArtic ? (0.85 + 0.70 * bell) : 1.85;
+        }
+        if (homorganicLab && pl === "lab") {
+          const entry = afterHomNNas ? 1.0 : (u < 0.30 ? (0.72 + 0.28 * (0.5 - 0.5 * Math.cos(Math.PI * (u / 0.30)))) : 1.0);
+          const relOut = u > 0.78 ? (0.5 + 0.5 * Math.cos(Math.PI * ((u - 0.78) / 0.22))) : 1.0;
+          consAmt.lab[t] = entry * relOut;
+          consMinA.lab[t] = 0.018;
+          if (u > 0.78) {
+            const popU = (u - 0.78) / 0.22;
+            labPop_tr[t] = Math.max(labPop_tr[t], (afterHomNNas ? 0.13 : 0.07) * Math.sin(Math.PI * popU));
+            if (ev.v === "i" || ev.v === "e" || ev.v === "a") lipPart_tr[t] = Math.max(lipPart_tr[t], 0.44 * popU);
+          }
+        } else {
+          consAmt[pl][t] = clearArtic ? (pl === "lab" ? (0.76 + 0.24 * bell) : (0.58 + 0.42 * bell)) : 1.0;
+          consMinA[pl][t] = clearArtic ? (pl === "lab" ? 0.016 : 0.046) : 0.010;
+        }
         rd_tr[t] = rd_base + (clearArtic ? 0.22 : 0.14);
         pLung_tr[t] *= (clearArtic ? (ev.isUttEnd ? 0.94 : 0.72) : 1.14) * soft;
       } else if (mn === "tap") {
@@ -1622,8 +1671,10 @@ function buildScore(text, opts = {}) {
       const a = sealW > 0.0 ? (smAmt[t] + (Math.max(smAmt[t], 0.98) - smAmt[t]) * sealW) : smAmt[t];
       if (a <= 0.005) continue;
       const targetMin = sealW > 0.0 ? (minTrack[t] + (consMinA[pl][t] - minTrack[t]) * sealW) : minTrack[t];
+      const fullLipSeal = homorganicLab && pl === "lab" && targetMin <= 0.06;
       for (let j = 5 + extraEpi; j < M_cur; j++) {
-        const g = Math.exp(-0.5 * Math.pow((j - locC) / loc.w, 2));
+        let g = Math.exp(-0.5 * Math.pow((j - locC) / loc.w, 2));
+        if (fullLipSeal && j >= M_cur - 2) g = Math.max(g, j === M_cur - 1 ? 0.90 : 0.96);
         const w = Math.min(1.0, a * g);
         if (w > 0.001) A_tr[t][j] = A_tr[t][j] * (1.0 - w) + targetMin * w;
       }
