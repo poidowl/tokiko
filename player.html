@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://poidowl.github.io/tokiko/">
-<title>tokiko / KUDA v0.2.1 — 仮想発声器官 プレイヤー</title>
+<title>tokiko / KUDA v0.2.3 — 仮想発声器官 プレイヤー</title>
 <style>
   :root {
     --bg: #ffdf92;
@@ -400,7 +400,7 @@
       <span class="tag">KUDA · 仮想発声器官</span>
     </div>
     <div class="meta-right">
-      <span class="stat-chip">ソース 127.4 kB</span>
+      <span class="stat-chip">ソース 131.6 kB</span>
       <a class="gh-link" href="https://github.com/poidowl/tokiko" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </div>
   </div>
@@ -461,10 +461,10 @@
   </div>
   <footer class="ver-foot">
     <div class="ver-top">
-      <div><span class="ver-badge">v0.2.1</span> <span>Pure JS 4分岐ケリー・ロックバウム導波管</span></div>
+      <div><span class="ver-badge">v0.2.3</span> <span>Pure JS 4分岐ケリー・ロックバウム導波管</span></div>
     </div>
     <div id="synthStat" role="status">この文の WAV はまだ 0 B</div>
-    <div class="ver-note" title="Carbon v0.2.1：藤崎F0基音アンカーと気管・咽頭壁・胸骨共鳴による豊かな低域胴鳴り復元（2次系分離調音・文間吸気・AP/AGCゼロ）">変更: Carbon v0.2.1：藤崎F0基音アンカーと気管・咽頭壁・胸骨共鳴による豊かな低域胴鳴り復元（2次系分離調音・文間吸気・AP/AGCゼロ）</div>
+    <div class="ver-note" title="Carbon v0.2.3（Sakura Wood Traverso）：桜材木管2極調和ボア・歌口エアジェットチフ・遅咲き横隔膜ビブラートと豊かな基音胴鳴り（AP/AGC/EQゼロ）">変更: Carbon v0.2.3（Sakura Wood Traverso）：桜材木管2極調和ボア・歌口エアジェットチフ・遅咲き横隔膜ビブラートと豊かな基音胴鳴り（AP/AGC/EQゼロ）</div>
   </footer>
 </div>
 
@@ -793,18 +793,20 @@ const PIR_J = 4;
 const neon = { hz: 296.0, smile: 0.54, rd_base: 1.40, rd_tail: 2.14, scoop: 1.54, asp: 0.044, aspMid: 0.178, rate: 1.00 };
 const carbon = {
   ...neon,
+  smile: 0.57,
   epiLen: 6, epiArea: 0.20, epiFlare: 0.26, pharOpen: 1.66, mpLen: 5, sinOnNasal: true,
   wallLoss: 0.9996, cheekLoss: 0.9995, epiLoss: 0.9997, orificeVisc: 0.010,
-  fleshYield: 0.110, neckRad: 0.09, thoraxRad: 0.038,
+  fleshYield: 0.110, neckRad: 0.09, thoraxRad: 0.039,
   rgClosed: 0.954, rgOpenDrop: 0.140,
-  rd_base: 1.4, rd_tail: 2.02, oqFloor: 0.66,
+  rd_base: 1.40, rd_tail: 2.02, oqFloor: 0.68,
   closureSharpness: 1.76, returnTimeScale: 0.77,
   chinkScale: 0.27, asp: 0.024, aspMid: 0.068, syncAsp: true,
   jitterScale: 0.22, epiSway: 0.028,
   accentLung: 0.34, agcDepth: 0.00,
-  mucosalRing: true, mucosalDetune: 1.000, mucosalDirect: 0.70, mucosalDrive: 0.18, mucosalFb: 0.14,
-  mucosalCutoffHz: 2450, mucosalOctave: 0.08, mucosalThird: 0.055, mucosalAttackMs: 46,
-  chestBody: 1.36, voiceAttackMs: 74,
+  mucosalRing: true, mucosalDetune: 1.000, mucosalDirect: 0.57, mucosalDrive: 0.23, mucosalFb: 0.19,
+  mucosalCutoffHz: 2480, mucosalOctave: 0.12, mucosalThird: 0.04, mucosalAttackMs: 24,
+  chestBody: 1.37, voiceAttackMs: 82,
+  fluteMode: 0.88, fluteBias: 0.22, fluteChiff: 1.28, fluteVib: 0.86, woodPole: 0.34,
   viscAlpha: 0.91, roomScale: 0.05,
   vowelContrast: 1.02, clearArtic: true,
 };
@@ -817,6 +819,7 @@ const KUDA_PRESETS = {
 };
 const KUDA_PRESET_LEGACY = {
   clear: carbon,
+  sakura: carbon,
   kawaii: neon,
   amae,
   genki,
@@ -2151,6 +2154,22 @@ function buildScore(text, opts = {}) {
     }
     const smEffort = smooth1(effortGain, 16);
     for (let t = 0; t < n; t++) pLungSm[t] *= smEffort[t];
+    if (opts.fluteVib > 0.0) {
+      let vh = 0.0, lv = "", phV = 0.4;
+      for (let t = 0; t < n; t++) {
+        const sec = (t + 0.5) * fpz;
+        const ei = evIdx[t];
+        const ev = ei >= 0 ? events[ei] : null;
+        const curV = ev?.v || lv;
+        if (voicedBool[t] && curV === lv && (!ev?.c || sec >= ev.cEnd)) vh += fpz;
+        else { vh = 0.0; lv = curV; }
+        const bloom = Math.max(0.0, Math.min(1.0, (vh - 0.095) / 0.135));
+        phV += 2.0 * Math.PI * 5.20 * fpz;
+        const s = Math.sin(phV);
+        pLungSm[t] *= (1.0 + 0.038 * opts.fluteVib * bloom * s);
+        f0_fr[t] *= Math.pow(2.0, (0.15 * opts.fluteVib * bloom * s) / 12.0);
+      }
+    }
   }
   return {
     n, fpz, M_cur, epiLen, pirJ: PIR_J + extraEpi, velJ: VEL_J + extraEpi, sinJ: SIN_J + extraEpi, A_tr,
@@ -2245,7 +2264,7 @@ const CANONICAL_OPTS = {
   mucosalRing: false, mucosalDirect: 0.50, mucosalDrive: 0.24, mucosalFb: 0.265,
   mucosalDetune: 1.0, mucosalCutoffHz: 2350.0, mucosalOctave: 0.12, mucosalThird: 0.085, mucosalAttackMs: 46.0,
   chestBody: 0.0, voiceAttackMs: 0.0, orificeVisc: 0.0, viscAlpha: 0.50, roomScale: 1.0,
-  vowelContrast: 1.0, clearArtic: false, _score: null,
+  vowelContrast: 1.0, clearArtic: false, fluteMode: 0.0, fluteBias: 0.12, fluteChiff: 0.0, fluteVib: 0.0, woodPole: 0.0, _score: null,
 };
 function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
   const N = rawOut.length;
@@ -2263,7 +2282,7 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
   const syncAsp = cfg[14] > 0.5, sinOnNasal = cfg[15] > 0.5, mpLen = cfg[16] | 0;
   const mucosalRing = cfg[17] > 0.5, mucosalDirect = cfg[18], mucosalDrive = cfg[19], mucosalFb = cfg[20];
   const mucosalCutoffHz = cfg[21], mucosalOctave = cfg[22], mucosalThird = cfg[23], mucosalAttackMs = cfg[24];
-  const chestBody = cfg[25], voiceAttackMs = cfg[26], orificeVisc = cfg[27], mucosalDetune = cfg[28], thoraxRad = cfg[29];
+  const chestBody = cfg[25], voiceAttackMs = cfg[26], orificeVisc = cfg[27], mucosalDetune = cfg[28], thoraxRad = cfg[29], fluteMode = cfg[30], fluteBias = cfg[31], fluteChiff = cfg[32], woodPole = cfg[33];
   let R = new Float64Array(M_cur), L = new Float64Array(M_cur);
   let Rn = new Float64Array(M_cur), Ln = new Float64Array(M_cur);
   let nR = new Float64Array(MN), nL = new Float64Array(MN);
@@ -2288,7 +2307,7 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
   let cycJit = 0.0, cycShim = 0.0, cycMuc = 0.0, cycTp = 0.0;
   let radLipState = 0.0, radNosState = 0.0, nasalWake = 0, viscLp1 = 0.0, viscLp2 = 0.0;
   let hp1 = 0.0, hp2 = 0.0, lpA1 = 0.0, lpA2 = 0.0, wPrev = 0.0, hp1Prev = 0.0;
-  let mHp = 0.0, mWPrev = 0.0, mLp1 = 0.0, mLp2 = 0.0, mLp3 = 0.0;
+  let mHp = 0.0, mWPrev = 0.0, mLp1 = 0.0, mLp2 = 0.0, mLp3 = 0.0, fLp4 = 0.0, fLp5 = 0.0, mucLp2 = 0.0;
   let pOral = 0.0;
   let sH1 = 0.0, sH2 = 0.0, sH3 = 0.0, sW0 = 0.0, sW1 = 0.0, sW2 = 0.0, sL1 = 0.0, sL2 = 0.0;
   let pH1 = 0.0, pH2 = 0.0, pH3 = 0.0, pW0 = 0.0, pW1 = 0.0, pW2 = 0.0, pL1 = 0.0, pL2 = 0.0;
@@ -2501,7 +2520,13 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
           const u = (ph - tp) / (denom > 1e-6 ? denom : 1e-6);
           const xCl = u * LUT_N;
           const idxC = xCl < LUT_N ? (xCl | 0) : LUT_N - 1;
-          const modalBern = closureLut[idxC] + (closureLut[idxC + 1] - closureLut[idxC]) * (xCl - idxC);
+          const rawBern = closureLut[idxC] + (closureLut[idxC + 1] - closureLut[idxC]) * (xCl - idxC);
+          let modalBern = rawBern;
+          if (fluteMode > 0.0) {
+            const cosDrop = 1.0 - (COS_HALF_PI_LUT[idxC] + (COS_HALF_PI_LUT[idxC + 1] - COS_HALF_PI_LUT[idxC]) * (xCl - idxC));
+            const cBlend = 0.26 * fluteMode;
+            modalBern = (1.0 - cBlend) * rawBern + cBlend * 1.48 * cosDrop;
+          }
           bern = voiceAttackMs > 0.0 ? ((1.0 - u * u) * (1.0 - attEnv) + modalBern * attEnv) : modalBern;
         }
         const xSin = (ph / te) * LUT_N;
@@ -2532,17 +2557,45 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
       mLp1 = 0.14 * mh + 0.86 * mLp1;
       mLp2 = 0.14 * mLp1 + 0.86 * mLp2;
       mLp3 = 0.14 * mLp2 + 0.86 * mLp3;
+      fLp4 = 0.088 * mLp3 + 0.912 * fLp4;
+      fLp5 = 0.088 * fLp4 + 0.912 * fLp5;
       const abductFloor = (syncAsp && voiceAttackMs > 0.0) ? (0.15 + 0.80 * (1.0 - attEnv)) : 0.03;
       const openMod = syncAsp ? (abductFloor + (1.0 - abductFloor) * (lpRet2 < 1.3 ? lpRet2 : 1.3)) : (0.26 + 0.74 * (lpRet2 < 1.4 ? lpRet2 : 1.4));
-      const votBreath = (syncAsp && voiceAttackMs > 0.0) ? (1.0 + 3.20 * (1.0 - attEnv)) : 1.0;
-      const glotH = (syncAsp ? (1.0 - 0.76 * vo) : (1.0 - vo)) * glotF * 1.50 * (0.72 * mLp3 + 0.28 * lpA2);
-      const glotJet = (vo * pLung * openMod * breathMult * votBreath * (asp * lpA2 * 0.44 + aspMid * mLp3 * 0.78) + glotH);
-      let srcFlow = uGlot + glotJet;
+      const votBreath = (syncAsp && voiceAttackMs > 0.0) ? (1.0 + 3.20 * (1.0 - 0.55 * fluteMode) * (1.0 - attEnv)) : 1.0;
+      const glotH = fluteMode > 0.0 ? ((syncAsp ? (1.0 - 0.76 * vo) : (1.0 - vo)) * glotF * (1.50 - 0.22 * fluteMode) * ((1.0 - 0.45 * fluteMode) * (0.72 * mLp3 + 0.28 * lpA2) + 0.75 * fluteMode * fLp5)) : ((syncAsp ? (1.0 - 0.76 * vo) : (1.0 - vo)) * glotF * 1.50 * (0.72 * mLp3 + 0.28 * lpA2));
+      const sustainQuiet = 1.0 - 0.66 * fluteMode * attEnv;
+      const rawJet = vo * pLung * openMod * breathMult * votBreath * sustainQuiet * (asp * lpA2 * 0.44 + aspMid * mLp3 * 0.78);
+      let boreChiff = 0.0;
+      if (fluteChiff > 0.0) {
+        const sN = lpRet2 < 1.1 ? (lpRet2 > 0.0 ? lpRet2 * 0.909 : 0.0) : 1.0;
+        const flank = 0.22 + 2.75 * sN * (1.0 - sN);
+        const attW = 1.0 - attEnv;
+        const stopRelease = stopW * (1.0 - stopW) * 2.2;
+        boreChiff = fluteChiff * vo * pLung * (1.0 - 0.70 * stopW) * flank * (0.10 + 2.50 * attW * attW + stopRelease) * fLp5 * 0.092;
+      }
+      const glotJet = rawJet + 0.26 * boreChiff + glotH;
+      let uAir = uGlot;
+      if (fluteMode > 0.0) {
+        const gJet = 1.72;
+        const xIn = gJet * (lpRet2 - 0.33) + fluteBias;
+        const xC = xIn > 3.0 ? 3.0 : (xIn < -3.0 ? -3.0 : xIn);
+        const xC2 = xC * xC;
+        const tX = xC * (27.0 + xC2) / (27.0 + 9.0 * xC2);
+        const xZero = -0.33 * gJet + fluteBias;
+        const zC = xZero > 3.0 ? 3.0 : (xZero < -3.0 ? -3.0 : xZero);
+        const zC2 = zC * zC;
+        const tZ = zC * (27.0 + zC2) / (27.0 + 9.0 * zC2);
+        const shapedPulse = (tX - tZ) * 0.90;
+        const uFlute = vo * onsetScale * pLung * (1.0 + jitterScale * cycShim) * shapedPulse * (1.0 - 0.08 * pLoad);
+        uAir = (1.0 - fluteMode) * uGlot + fluteMode * uFlute;
+      }
+      let srcFlow = uAir + glotJet;
       if (mucosalRing) {
         const f0Clamp = f0 > 70.0 ? f0 : 70.0;
-        let targetD1 = (wgSR / f0Clamp) * mucosalDetune - mucFilterDelay;
+        const woodDelayComp = woodPole > 0.0 ? (woodPole * 0.55 * mucFilterDelay) : 0.0;
+        let targetD1 = (wgSR / f0Clamp) * mucosalDetune - (mucFilterDelay + woodDelayComp);
         if (targetD1 < 8.0) targetD1 = 8.0; else if (targetD1 > 4000.0) targetD1 = 4000.0;
-        mucDelaySm = mucDelaySm > 0.0 ? (mucDelaySm + 0.008 * (targetD1 - mucDelaySm)) : targetD1;
+        mucDelaySm = mucDelaySm > 0.0 ? (mucDelaySm + (fluteMode > 0.0 ? 0.012 : 0.008) * (targetD1 - mucDelaySm)) : targetD1;
         const d1 = mucDelaySm;
         const pos1 = mucWrite + 4096.0 - d1;
         const fl1 = pos1 | 0, i1a = fl1 & 4095;
@@ -2553,16 +2606,20 @@ function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
         const pos3 = mucWrite + 4096.0 - d1 * 0.3333333333333333;
         const fl3 = pos3 | 0, i3a = fl3 & 4095;
         const t3 = mucBuf[i3a] + (mucBuf[(i3a + 1) & 4095] - mucBuf[i3a]) * (pos3 - fl3);
-        const ret = t1 + mucosalOctave * (t2 - t1) + mucosalThird * (t3 - t1);
+        const inharm = 1.0 - fluteMode;
+        const ret = t1 + inharm * (mucosalOctave * (t2 - t1) + mucosalThird * (t3 - t1));
         const vib = 0.85 * ret + 0.15 * mucLast;
         mucLast = ret;
         mucLp += mucAlpha * (vib - mucLp);
+        mucLp2 += (woodPole > 0.0 ? (mucAlpha * 1.35) : 1.0) * (mucLp - mucLp2);
+        const boreOut = woodPole > 0.0 ? ((1.0 - woodPole) * mucLp + woodPole * mucLp2) : mucLp;
         mucExcEnv += (vo > 0.16 && stopW < 0.5) ? mucExcRise : -4.0 * mucExcRise;
         if (mucExcEnv > 1.0) mucExcEnv = 1.0; else if (mucExcEnv < 0.0) mucExcEnv = 0.0;
         const fb = 0.68 + mucosalFb * (vo < 1.0 ? vo : 1.0) * (1.0 - stopW);
-        mucBuf[mucWrite] = mucosalDrive * srcFlow * mucExcEnv + fb * mucLp;
+        mucBuf[mucWrite] = (mucosalDrive * srcFlow + boreChiff) * mucExcEnv + fb * boreOut;
         mucWrite = (mucWrite + 1) & 4095;
-        srcFlow = mucosalDirect * srcFlow + mucLp;
+        const conicalHarm = fluteMode * (mucosalOctave * t2 + mucosalThird * t3);
+        srcFlow = mucosalDirect * srcFlow + (1.0 + 0.14 * woodPole) * boreOut + conicalHarm;
       }
       if (chestBody > 0.0) {
         bodyLow += bodyAlpha * (srcFlow - bodyLow);
@@ -2845,7 +2902,7 @@ function synthKuda(text, opts = {}) {
   const N = Math.max(1, Math.trunc(n * sc.fpz * SR));
   const AFlat = new Float64Array(n * M_cur);
   for (let t = 0; t < n; t++) AFlat.set(sc.A_tr[t], t * M_cur);
-  const cfg = new Float64Array(30);
+  const cfg = new Float64Array(34);
   cfg[0]  = merged.seed;
   cfg[1]  = merged.asp;
   cfg[2]  = merged.aspMid;
@@ -2876,6 +2933,10 @@ function synthKuda(text, opts = {}) {
   cfg[27] = merged.orificeVisc;
   cfg[28] = merged.mucosalDetune;
   cfg[29] = merged.thoraxRad;
+  cfg[30] = merged.fluteMode;
+  cfg[31] = merged.fluteBias;
+  cfg[32] = merged.fluteChiff;
+  cfg[33] = merged.woodPole;
   const closureLut = getClosureLut(closureExponent);
   const rawOut = new Float32Array(N);
   const rngAfter = runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut);

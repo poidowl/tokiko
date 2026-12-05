@@ -18,7 +18,7 @@ Node.js / ブラウザの両方でそのまま動作し、発声器官の全ソ�
 | `Neon` | 旧名 `kawaii` と同一パラメータ（ビット一致） |
 | `Astra` | 予約名。独立した声パラメータは未定（TBD）。`KUDA_PRESETS.Astra` は `Carbon` オブジェクトそのもの（コピーではない）。デモでは「予定」として選択不可 |
 
-`synthKuda(text, { preset })` と `--preset` は旧名 `clear`・`kawaii`・`amae`・`genki` も受け付けます（`KUDA_PRESET_LEGACY`）。数値は変えていません。デモのボタンには出しません。
+`synthKuda(text, { preset })` と `--preset` は旧名 `clear`・`sakura`・`kawaii`・`amae`・`genki` も受け付けます（`KUDA_PRESET_LEGACY`）。数値は変えていません。デモのボタンには出しません。
 
 ## Carbon（メインの声）
 
