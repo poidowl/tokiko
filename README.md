@@ -59,9 +59,10 @@ const { wav, samples, sr } = synthKuda("だいじょうぶ、きっと、うま�
 - x86_64 での FTZ/DAZ ガードによる無音減衰時の `f32` デノーマル失速回避
 
 ```bash
-# ビルド & CLI 実行（kuda.mjs と同一オプション）
+# ビルド & CLI 実行（kuda.mjs と同一オプション + 漢字辞書対応）
 RUSTFLAGS="-C target-cpu=native" cargo build --release
 ./target/release/tokiko -o out.wav "わたし、にほんご、ちょっとしゃべれます"
+./target/release/tokiko --show-reading -o kanji.wav "今日は良い天気だね！日本語の音声合成を実験しています。"
 ./target/release/tokiko --preset genki -o genki.wav "しじゅほ'ーしょー、げ'っと/す'っぞ！"
 
 # ベンチマーク & テスト
@@ -72,7 +73,7 @@ cargo test --release
 他の Rust プロジェクトからライブラリとして直接組み込む例：
 
 ```rust
-use tokiko::{synth_kuda, KudaOptions, KudaPreset};
+use tokiko::{synth_kuda, synth_kuda_with_dict, KanjiDict, KudaOptions, KudaPreset};
 
 let opts = KudaOptions {
     preset: KudaPreset::Kawaii,
@@ -80,13 +81,26 @@ let opts = KudaOptions {
     seed: 2024,
     ..KudaOptions::default()
 };
+// かな・ローマ字のみ（辞書ロードなし・ゼロオーバーヘッド）
 let out = synth_kuda("だいじょうぶ、きっと、うまく、いくよ", &opts);
-// out.samples: Vec<f32>, out.wav: Vec<u8>
+
+// 漢字混じり文（同梱 dict/clean_kanji_dict.tsv.gz をゼロ依存 gzip デコーダで展開）
+let dict = KanjiDict::load_default().unwrap();
+let out_kanji = synth_kuda_with_dict("私、日本語、ちょっと喋れます。", &opts, &dict);
+// out_kanji.samples: Vec<f32>, out_kanji.wav: Vec<u8>
 ```
+
+#### 同梱漢字辞書（`dict/`）
+
+- 収録: **1,840,882 語**（`pyopenjtalk-plus` Modified BSD + `SudachiDict` Full Apache-2.0 + `Unihan` Unicode License v3 + 異体字マップ MIT、`--kanji-only --gzip` で約 20.3 MiB）
+- CLI は入力に漢字が含まれる場合のみ自動で `dict/clean_kanji_dict.tsv.gz` を読み込みます（かな・ローマ字のみの入力では辞書を読み込まず 0 ms オーバーヘッド）。`--dict PATH` / `--no-dict` / `--show-reading` オプション対応。
+- 辞書の再生成: `python3 tools/build_clean_kanji_dict.py --download --sudachi-edition full --kanji-only --gzip --out-dir ./dict`
+- 上流データソースのライセンス全文は [dict/THIRD_PARTY_LICENSES.txt](./dict/THIRD_PARTY_LICENSES.txt) を参照してください。
 
 人間向けの物理背景・コード対応表・参考文献は [README4HUMAN.md](./README4HUMAN.md) にまとめています。
 
 ## ライセンス
 
-[MIT License](./LICENSE)
+[MIT License](./LICENSE)（同梱辞書データのライセンスは [dict/THIRD_PARTY_LICENSES.txt](./dict/THIRD_PARTY_LICENSES.txt)）
+
 
