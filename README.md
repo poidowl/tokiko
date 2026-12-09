@@ -8,17 +8,18 @@ Node.js / ブラウザの両方でそのまま動作し、発声器官の全ソ�
 
 - **ライブデモ（X 正方形プレイヤーカード）**：[https://poidowl.github.io/tokiko/](https://poidowl.github.io/tokiko/) （再生成: `node tools/build_player.mjs`）
 
-## 声プリセット
+## 声プリセット（試験聴き比べエディション）
 
-デモのボタンは `Carbon` と `Neon` だけです。`Carbon` がメインの声（API / CLI の既定）です。
+このブランチ（`Carbon` 試験比較版）では、デモ（`player.html` / `index.html`）と CLI で **`Carbon` / `Neon` / `Astra` / `Hikkoshi`** の 4 系統を同じ文・同じシードで聴き比べられます（`Carbon` と `Neon` の出力波形は現行メインとビット一致のまま不変）。
 
 | 名前 | 内容 |
 | --- | --- |
-| `Carbon` | メインの声。旧名 `clear` と同一パラメータ（ビット一致） |
+| `Carbon` | メインの声（API / CLI の既定）。旧名 `clear` と同一パラメータ（ビット一致） |
 | `Neon` | 旧名 `kawaii` と同一パラメータ（ビット一致） |
-| `Astra` | 予約名。独立した声パラメータは未定（TBD）。`KUDA_PRESETS.Astra` は `Carbon` オブジェクトそのもの（コピーではない）。デモでは「予定」として選択不可 |
+| `Astra` | **試験枠**：長グライド口腔・軟口蓋調音（`oralGlideMs: 55` / `velumGlideMs: 95`）＋ ソフト C→V 声門ハンドオフ |
+| `Hikkoshi` | **試験枠（`hikkoshiTTS` 三神合体移植）**：`Carbon` の 4 分岐解剖学声道・藤崎 F0 の上に、① 縦横斜め（Yoko-Tate-Naname）質量保存引越、② QKV 列正規化転置アテンション（温度 `ε` ダイヤル）＋ 二層口腔リザーバ `Qo`（声門下管 `SUB_M=14` 結合）、③ 単一ホワイトノイズ流の時間領域差分ノミ（`wn[t] - wn[t - D]`）による自然破裂・レイノルズ乱流を統合（質量保存台帳誤差 `< 1e-13`） |
 
-`synthKuda(text, { preset })` と `--preset` は旧名 `clear`・`sakura`・`kawaii`・`amae`・`genki` も受け付けます（`KUDA_PRESET_LEGACY`）。数値は変えていません。デモのボタンには出しません。
+`synthKuda(text, { preset })` と `--preset` は旧名 `clear`・`sakura`・`kawaii`・`amae`・`genki` も受け付けます（`KUDA_PRESET_LEGACY`）。`Hikkoshi` ではプレイヤーの「息もれ」スライダ（または CLI の `--eps` / `--tate`）が転置アテンション温度 `ε` に直結します。
 
 ## Carbon（メインの声）
 
@@ -55,22 +56,22 @@ Node.js / ブラウザの両方でそのまま動作し、発声器官の全ソ�
 
 ```bash
 node kuda.mjs -o out.wav "わたし、にほんご、ちょっとしゃべれます"
-node kuda.mjs -o romaji.wav "konnichiwa, sekai! JavaScript de shabette ma-su!"
 node kuda.mjs --preset Neon -o neon.wav "しじゅほ'ーしょー、げ'っと/す'っぞ！"
-node kuda.mjs --preset Carbon --sr 44100 -o carbon.wav "おはよう、きょうは、いいてんきだね"
+node kuda.mjs --preset Astra -o astra.wav "おはよう、きょうは、いいてんきだね"
+node kuda.mjs --preset Hikkoshi --eps 0.072 --tate 0.80 -o hikkoshi.wav "わたし、にほんご、ちょっとしゃべれます"
 ```
 
-既定プリセットは `Carbon` です。`--preset` は `Carbon` / `Neon` のほか、予約名 `Astra`（TBD・実体は `Carbon` の別名）と、旧名 `clear` / `kawaii` / `amae` / `genki` を受け付けます。`--seed N`（既定 2024、同じ seed なら同じ波形）も使えます。知らないオプションはテキストとして読まずにエラー終了します。
+既定プリセットは `Carbon` です。`--preset` は `Carbon` / `Neon` / `Astra` / `Hikkoshi` のほか、旧名 `clear` / `kawaii` / `amae` / `genki` を受け付けます。`--seed N`（既定 2024、同じ seed なら同じ波形）も使えます。知らないオプションはテキストとして読まずにエラー終了します。
 
 ### ESM（Node.js / ブラウザ共通）
 
 ```js
 import { synthKuda, KUDA_PRESETS } from "./kuda.mjs";
 
-const { wav, samples, sr } = synthKuda("だいじょうぶ、きっと、うまく、いくよ", {
-  preset: "Carbon", // "Carbon" | "Neon"。 "Astra" は TBD（Carbon の別名）。旧名 "clear" | "kawaii" | "amae" | "genki" も可
-  srOut: 24000,     // 24000 | 44100
-  seed: 2024,       // 同一テキスト＋同一シードでビット単位に再現
+const { wav, samples, sr, hikkoshiStats } = synthKuda("だいじょうぶ、きっと、うまく、いくよ", {
+  preset: "Hikkoshi", // "Carbon" | "Neon" | "Astra" | "Hikkoshi"（旧名 "clear" | "kawaii" | "amae" | "genki" も可）
+  srOut: 24000,       // 24000 | 44100
+  seed: 2024,         // 同一テキスト＋同一シードでビット単位に再現
 });
 ```
 
