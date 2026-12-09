@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://poidowl.github.io/tokiko/">
-<title>tokiko / KUDA v0.2.8-exp — 仮想発声器官 プレイヤー</title>
+<title>tokiko / KUDA v0.2.9-tsuki — 仮想発声器官 プレイヤー</title>
 <style>
   :root {
     --bg: #ffdf92;
@@ -364,15 +364,16 @@
   .scope-box { border: 3px solid #453449; border-radius: 15px; box-shadow: 0 2px #8b6c64; }
   .scope-hud { color: #e2d6ea; }
   .presets { border-radius: 9px; background: #fff8e4; }
-  .preset-btn { padding: 4px 8px; }
+  .preset-btn { padding: 4px 6.5px; font-size: 10.5px; white-space: nowrap; }
   .preset-btn.active { color: #30263c; box-shadow: inset 0 0 0 1px #453449; }
   [data-preset="Carbon"].active { background: #8ce4ff; }
   [data-preset="Neon"].active { background: #ffa9bf; }
   [data-preset="Astra"].active { background: #cab6f5; }
   [data-preset="Hikkoshi"].active { background: #8addbd; }
+  [data-preset="Tsukinami"].active { background: #ffe082; }
   .knobs { border-radius: 12px; }
   :focus-visible { outline: 3px solid #614898; outline-offset: 1px; }
-  @media (max-width: 380px) { .brand .tag { display:none; } }
+  @media (max-width: 380px) { .brand .tag { display:none; } .preset-btn { padding: 4px 4.5px; font-size: 10px; } }
   @media (max-height: 390px) { body { overflow-y:auto; } .card { min-height:390px; } }
   @media (prefers-reduced-motion: reduce) { .autoplay-pill, .card:has(.play-btn.playing) .face::after { animation:none; } }
   .host-row { display:flex; align-items:center; gap:7px; flex:none; color:var(--text); font-size:11px; }
@@ -403,7 +404,7 @@
       <span class="tag">KUDA · 仮想発声器官</span>
     </div>
     <div class="meta-right">
-      <span class="stat-chip">ソース 161.0 kB</span>
+      <span class="stat-chip">ソース 180.1 kB</span>
       <a class="gh-link" href="https://github.com/poidowl/tokiko" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </div>
   </div>
@@ -433,11 +434,12 @@
   </div>
 
   <div class="controls-bar">
-    <div class="presets" role="group" aria-label="声プリセット（試験聴き比べ）">
-      <button class="preset-btn active" type="button" data-preset="Carbon" title="メインの声（透明声道・粘膜波ループ）">Carbon</button>
+    <div class="presets" role="group" aria-label="声プリセット（Hikkoshi×Tsukinami合体聴き比べ）">
+      <button class="preset-btn" type="button" data-preset="Carbon" title="メインの声（透明声道・粘膜波ループ）">Carbon</button>
       <button class="preset-btn" type="button" data-preset="Neon" title="初代 kawaii 系">Neon</button>
       <button class="preset-btn" type="button" data-preset="Astra" title="試験版：長グライド調音・ソフトC→Vハンドオフ">Astra</button>
       <button class="preset-btn" type="button" data-preset="Hikkoshi" title="試験版：hikkoshiTTS 三神合体（QKV転置アテンション質量保存引越＋二層口腔リザーバ）">Hikkoshi</button>
+      <button class="preset-btn active" type="button" data-preset="Tsukinami" title="合体試験版：Hikkoshi×Tsukinami（質量保存1粒声色DNA「芋判」＋草薙2唇粘膜扉＋6歯くびれ＋無発振器ビブラート）">Tsukinami</button>
     </div>
     <div class="tools-right">
       <button id="seedBtn" class="mini-btn" type="button" title="乱数シード切替">🎲 seed 2024</button>
@@ -446,12 +448,12 @@
 
   <div class="knobs">
     <label class="knob">
-      <div class="knob-head"><span>高さ</span><strong id="hzVal">296Hz</strong></div>
-      <input id="slHz" type="range" min="140" max="440" step="2" value="296">
+      <div class="knob-head"><span>高さ</span><strong id="hzVal">312Hz</strong></div>
+      <input id="slHz" type="range" min="140" max="440" step="2" value="312">
     </label>
     <label class="knob">
-      <div class="knob-head"><span>息もれ</span><strong id="breathVal">18%</strong></div>
-      <input id="slBreath" type="range" min="0" max="100" step="1" value="18" aria-label="息もれ（0%張り声〜100%ウィスパー）">
+      <div class="knob-head"><span>息もれ</span><strong id="breathVal">20%</strong></div>
+      <input id="slBreath" type="range" min="0" max="100" step="1" value="20" aria-label="息もれ（0%張り声〜100%ウィスパー）">
     </label>
     <label class="knob">
       <div class="knob-head"><span>話速</span><strong id="rateVal">1.00x</strong></div>
@@ -465,10 +467,10 @@
   </div>
   <footer class="ver-foot">
     <div class="ver-top">
-      <div><span class="ver-badge">v0.2.8-exp</span> <span>Pure JS 4分岐ケリー・ロックバウム導波管</span></div>
+      <div><span class="ver-badge">v0.2.9-tsuki</span> <span>Pure JS 4分岐ケリー・ロックバウム導波管</span></div>
     </div>
     <div id="synthStat" role="status">この文の WAV はまだ 0 B</div>
-    <div class="ver-note" title="試験比較版：Carbon / Neon / Astra（長グライド）/ Hikkoshi（三神合体・転置アテンション＆口腔リザーバ）">変更: 試験比較版：Carbon / Neon / Astra（長グライド）/ Hikkoshi（三神合体・転置アテンション＆口腔リザーバ）</div>
+    <div class="ver-note" title="Hikkoshi×Tsukinami 合体試験版：QKV転置アテンション＆口腔リザーバ × 1粒声色DNA「芋判」・6歯くびれ・草薙2唇扉・無発振器ビブラート">変更: Hikkoshi×Tsukinami 合体試験版：QKV転置アテンション＆口腔リザーバ × 1粒声色DNA「芋判」・6歯くびれ・草薙2唇扉・無発振器ビブラート</div>
   </footer>
 </div>
 
@@ -734,10 +736,37 @@ const hikkoshi = {
   hikkoshiGSpan: 0.142,
   hikkoshiFcGlot: 2420.0,
 };
+const tsukinami = {
+  ...hikkoshi,
+  hz: 312.0,
+  smile: 0.74,
+  agcDepth: 0.14,
+  viscAlpha: 0.90,
+  roomScale: 0.06,
+  hikkoshiEps: 0.064,
+  hikkoshiTate: 0.82,
+  hikkoshiRoof: 0.96,
+  hikkoshiDepth: 0.938,
+  hikkoshiUSpan: 0.45,
+  hikkoshiGSpan: 0.138,
+  hikkoshiFcGlot: 2680.0,
+  tsukinamiCarve: true,
+  tsukinamiTsubu: 42,
+  tsukinamiAra: 3,
+  tsukinamiKubireN: 6,
+  tsukinamiKubireG: 0.35,
+  tsukinamiDoor: 0.86,
+  tsukinamiGrainGain: 1.0,
+  tsukinamiApDrift: 0.085,
+};
 const amae = { hz: 286.0, smile: 0.48, rd_base: 1.54, rd_tail: 2.28, scoop: 1.68, asp: 0.050, aspMid: 0.195, rate: 1.08 };
 const genki = { hz: 306.0, smile: 0.60, rd_base: 1.38, rd_tail: 2.06, scoop: 1.35, asp: 0.044, aspMid: 0.182, rate: 0.95 };
-const KUDA_PRESETS = { Carbon: carbon, Neon: neon, Astra: astra, Hikkoshi: hikkoshi };
-const KUDA_PRESET_LEGACY = { clear: carbon, sakura: carbon, kawaii: neon, astra, hikkoshi, amae, genki };
+const KUDA_PRESETS = { Carbon: carbon, Neon: neon, Astra: astra, Hikkoshi: hikkoshi, Tsukinami: tsukinami };
+const KUDA_PRESET_LEGACY = {
+  clear: carbon, sakura: carbon, kawaii: neon, astra, hikkoshi,
+  tsukinami, tsukihikko: tsukinami, "hikkoshi-tsukinami": tsukinami,
+  amae, genki,
+};
 function resolveKudaPreset(name) {
   if (typeof name === "string" && name !== "") {
     if (Object.prototype.hasOwnProperty.call(KUDA_PRESETS, name)) return KUDA_PRESETS[name];
@@ -1183,6 +1212,135 @@ function buildConsPostures(epiLen = 4, epiArea = 0.36, clearArtic = false, homor
   }
   return out;
 }
+function tsukiArakezuri(x, w, p = 1) {
+  const n = x.length, width = Math.max(1, w | 0);
+  let cur = Float64Array.from(x);
+  for (let pass = 0; pass < p; pass++) {
+    const y = new Float64Array(n);
+    let s = 0.0;
+    for (let i = 0; i < n; i++) {
+      s += cur[i];
+      if (i >= width) s -= cur[i - width];
+      y[i] = s / (i + 1 < width ? i + 1 : width);
+    }
+    cur = y;
+  }
+  return cur;
+}
+function tsukiKaruku(x, w) {
+  const a = tsukiArakezuri(x, w, 1), n = x.length, out = new Float64Array(n);
+  for (let i = 0; i < n; i++) out[i] = x[i] - a[i];
+  return out;
+}
+function tsukiKiridashi(x, atama, oshiri, magari = 1.5) {
+  const n = x.length, y = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let t = 1.0;
+    if (atama > 0 && i < atama) t = Math.pow(i / atama, magari);
+    if (oshiri > 0 && n - 1 - i < oshiri) {
+      const tr = Math.pow((n - 1 - i) / oshiri, magari);
+      if (tr < t) t = tr;
+    }
+    y[i] = x[i] * t;
+  }
+  return y;
+}
+function tsukiFurafura(n, seedVal, d0, haba, smWidth) {
+  const out = new Float64Array(n);
+  if (haba === 0.0 || n === 0) { out.fill(d0); return out; }
+  const rng = makeRng(seedVal), walk = new Float64Array(n);
+  let v = 0.0;
+  for (let i = 0; i < n; i++) {
+    v = (v + rng.uniform(-1.0, 1.0)) * 0.9995;
+    walk[i] = v;
+  }
+  const sm = tsukiArakezuri(walk, Math.max(1, smWidth | 0), 2);
+  let sum = 0.0;
+  for (let i = 0; i < n; i++) sum += sm[i];
+  const mean = sum / n;
+  let pk = 0.0;
+  for (let i = 0; i < n; i++) {
+    sm[i] -= mean;
+    const av = Math.abs(sm[i]);
+    if (av > pk) pk = av;
+  }
+  const sc = haba / (pk || 1.0);
+  for (let i = 0; i < n; i++) out[i] = d0 + sm[i] * sc;
+  return out;
+}
+function carveTsukinamiVibWave(n, seedVal, vibHz, combG = 0.93) {
+  const out = new Float64Array(n);
+  if (n === 0) return out;
+  const wv = Math.max(3, Math.round(1000.0 / FP / Math.max(1.5, vibHz) / 2.0));
+  const pad = 36 * wv, len = n + pad;
+  const rng = makeRng(seedVal), vn = new Float64Array(len);
+  for (let i = 0; i < len; i++) vn[i] = rng.uniform(-1.0, 1.0);
+  for (let i = wv; i < len; i++) vn[i] -= combG * vn[i - wv];
+  const vw = tsukiArakezuri(vn, Math.max(2, wv >> 1), 2).subarray(pad, pad + n);
+  let sq = 0.0;
+  for (let i = 0; i < n; i++) sq += vw[i] * vw[i];
+  const inv = 1.0 / ((Math.sqrt(sq / n) || 1.0) * 1.414);
+  for (let i = 0; i < n; i++) {
+    const v = vw[i] * inv;
+    out[i] = v > 1.5 ? 1.5 : (v < -1.5 ? -1.5 : v);
+  }
+  return out;
+}
+/**
+ * Carves Tsukinami's single fixed vocal-color DNA grain ("芋判", tsubu=42 @ 44.1kHz -> 84 ticks @ 88.2kHz)
+ * directly from the head of the single white-noise stream `rawNoise`!
+ * Returns both:
+ *  - `grainMass`: non-negative normalized mass distribution (sum === 1.0 within < 1e-15) for exact mass conservation
+ *  - `grainAc`: zero-mean unit-RMS bipolar mucosal edge signature for glottal cycle coloration
+ */
+function carveTsukinamiGrain(rawNoise, tsubu44 = 42, ara44 = 3, ablate = false) {
+  const Gs = Math.max(12, Math.min(96, tsubu44 | 0));
+  const gLen = Gs << 1;
+  const mLen = Math.max(4, Gs >> 1);
+  const grainMass = new Float64Array(mLen);
+  const grainAc = new Float64Array(gLen);
+  if (ablate || rawNoise.length < Gs * 6) {
+    grainMass[0] = 1.0;
+    return { grainMass, grainAc, gLen, mLen };
+  }
+  const src44 = new Float64Array(Gs * 3);
+  for (let i = 0; i < src44.length; i++) {
+    src44[i] = 0.5 * (rawNoise[i << 1] + rawNoise[(i << 1) + 1]);
+  }
+  const carved = tsukiArakezuri(src44, Math.max(2, ara44 | 0), 3).subarray(Gs, Gs * 2);
+  let gm = 0.0;
+  for (let i = 0; i < Gs; i++) gm += carved[i];
+  gm /= Gs;
+  const zm = new Float64Array(Gs);
+  for (let i = 0; i < Gs; i++) zm[i] = carved[i] - gm;
+  const atama = Gs >> 2, oshiri = Gs >> 1;
+  const g44 = tsukiKiridashi(zm, atama, oshiri, 1.5);
+  let sq = 0.0;
+  for (let i = 0; i < Gs; i++) sq += g44[i] * g44[i];
+  const invRms = 1.0 / (Math.sqrt(sq / Gs) || 1.0);
+  for (let i = 0; i < Gs; i++) g44[i] *= invRms;
+  for (let i = 0; i < Gs; i++) {
+    const v0 = g44[i], v1 = i + 1 < Gs ? g44[i + 1] : 0.0;
+    grainAc[i << 1] = v0;
+    grainAc[(i << 1) + 1] = 0.5 * (v0 + v1);
+  }
+  let acMean = 0.0;
+  for (let g = 0; g < gLen; g++) acMean += grainAc[g];
+  acMean /= gLen;
+  for (let g = 0; g < gLen; g++) grainAc[g] -= acMean;
+  const ones = new Float64Array(mLen).fill(1.0);
+  const kEnv = tsukiKiridashi(ones, Math.max(1, mLen >> 2), Math.max(2, mLen >> 1), 1.35);
+  let sumW = 0.0;
+  for (let m = 0; m < mLen; m++) {
+    const gIdx = Math.min(gLen - 1, m << 2);
+    const w = (kEnv[m] + 1e-4) * Math.exp(0.62 * grainAc[gIdx]);
+    grainMass[m] = w;
+    sumW += w;
+  }
+  const invSum = 1.0 / (sumW || 1.0);
+  for (let m = 0; m < mLen; m++) grainMass[m] *= invSum;
+  return { grainMass, grainAc, gLen, mLen };
+}
 function buildScore(text, opts = {}) {
   const {
     rate = 1.0, pau_s = 0.24, flatHz = null, uta_hz = null, uta_dur = null, utaPortamentoSec = 0.025,
@@ -1190,6 +1348,7 @@ function buildScore(text, opts = {}) {
   } = opts;
   const clearArtic = Boolean(opts.clearArtic);
   const homorganicLab = Boolean(opts.homorganicLab);
+  const tsukinamiCarve = Boolean(opts.tsukinamiCarve);
   const normText = clearArtic ? normalizeClearText(text) : text;
   const rawMs = parseMoras(normText);
   const isSinging = Boolean(uta_hz && uta_hz.length);
@@ -1259,13 +1418,14 @@ function buildScore(text, opts = {}) {
     }
     const nd = isSinging ? getNoteDur(noteIdx++) : null;
     const ph = PHON[d.c] || PHON[""];
-    let cd = (flatTiming ? (d.c ? 0.072 : 0.0) : ph.cdur) * rate;
+    let cd = (flatTiming ? (d.c ? 0.072 : 0.0) : (tsukinamiCarve && d.c === "r" ? 0.025 : ph.cdur)) * rate;
     let vd = (flatTiming ? 0.092 : (VDUR[d.v] || 0.088)) * rate;
     if (nd != null) {
       cd = d.c ? (d.c === "r" ? Math.max(0.036, cd) : Math.min(cd * 0.92, 0.30 * nd)) : 0.0;
       vd = Math.max(0.055, nd - cd);
     } else {
-      if (!flatTiming && isPhraseStart && pLen >= 2) vd *= 0.94;
+      if (!flatTiming && isPhraseStart && pLen >= 2) vd *= tsukinamiCarve ? 0.90 : 0.94;
+      else if (tsukinamiCarve && !flatTiming && !isSinging && !isPhraseEnd && pLen >= 3 && (! dec[i - 2] || dec[i - 2].kind === "pau")) vd *= 1.10;
       if (clearArtic && !flatTiming && !isSinging) {
         if (moraRole[i] === 1 && !isPhraseEnd) vd *= 1.12;
         else if (moraRole[i] === -1 && !isPhraseEnd) vd *= 0.93;
@@ -1326,6 +1486,10 @@ function buildScore(text, opts = {}) {
       const pv = i > 0 ? events[i - 1] : null, nx = i + 1 < nEv ? events[i + 1] : null;
       let t0 = 0, t1 = 0;
       for (const [mFn, sFn, eFn] of DORSUM_LEAD) if (mFn(e, homorganicLab)) { t0 = sFn(e, pv); t1 = eFn(e, t0); break; }
+      if (tsukinamiCarve && e.kind === "CV" && e.c && e.ph?.vl) {
+        t0 = Math.min(t0, Math.max(pv ? pv.cEnd + 0.015 : 0.0, e.a - 0.016));
+        t1 = Math.min(t1, Math.max(t0 + 0.014, e.a + 0.30 * (e.cEnd - e.a)));
+      }
       let vKey = e.v;
       if (homorganicLab) {
         for (const [name, , , , matchFn] of DORSUM_ALLO) if (matchFn(e, nx)) { vKey = name; break; }
@@ -1443,15 +1607,21 @@ function buildScore(text, opts = {}) {
     const { tau: dTaus, leadMul, gTau: gTaus, gLeadMul } = ORGAN_DYN.dorsum;
     const glideScale = opts.oralGlideMs ? Math.max(0.5, opts.oralGlideMs / 24.0) : 1.0;
     const eSw = opts.epiSway ?? 0.095;
+    const tsukiSwayA = tsukinamiCarve ? tsukiFurafura(n, seed + 3119, 0.0, 1.0, Math.round(0.28 / fpz)) : null;
+    const tsukiSwayB = tsukinamiCarve ? tsukiFurafura(n, seed + 3137, 0.0, 1.0, Math.round(0.36 / fpz)) : null;
     for (let j = 0; j < M_cur; j++) {
       const jRef = Math.max(0, j - extraEpi), zone = jRef <= 18 ? 0 : (jRef <= 24 ? 1 : 2);
       const tauD = dTaus[zone] * glideScale, tauG = gTaus[zone] * (1.0 + 0.35 * (glideScale - 1.0));
       const smDors = critDamp2(dorsumU[j], fpz, tauD, tauD * leadMul);
       const smW = critDamp2(gestW[j], fpz, tauG, tauG * gLeadMul);
       const smGest = critDamp2(gestU[j], fpz, tauG, tauG * gLeadMul);
+      const wMix = (jRef % 7) / 6.0;
       for (let t = 0; t < n; t++) {
         const w = clamp01(smW[t]);
-        const sway = 1.0 + (j <= epiLen ? eSw : 0.026) * Math.sin(2 * Math.PI * (0.65 + 0.032 * jRef) * (t * fpz) + jRef * 0.72);
+        const osc = tsukinamiCarve
+          ? ((1.0 - wMix) * tsukiSwayA[t] + wMix * tsukiSwayB[t])
+          : Math.sin(2 * Math.PI * (0.65 + 0.032 * jRef) * (t * fpz) + jRef * 0.72);
+        const sway = 1.0 + (j <= epiLen ? eSw : 0.026) * osc;
         A_tr[t][j] = Math.max(0.20, (smDors[t] * (1.0 - w) + smGest[t] * w) * sway);
       }
     }
@@ -1518,6 +1688,7 @@ function buildScore(text, opts = {}) {
   chink_tr.fill(0.36 * chinkScale);
   let vLung = opts.initialLung ?? 0.94;
   const lung_tr = new Float64Array(n).fill(vLung);
+  const tsukiLungWalk = tsukinamiCarve ? tsukiFurafura(n, seed + 3103, 0.95, 0.048, Math.round(0.32 / fpz)) : null;
   for (let t = 0; t < n; t++) {
     const sec = (t + 0.5) * fpz, ei = evIdx[t], ev = ei >= 0 ? events[ei] : null;
     if (!ev || ev.kind === "pau") {
@@ -1541,7 +1712,7 @@ function buildScore(text, opts = {}) {
       lung_tr[t] = vLung;
       continue;
     }
-    pLung_tr[t] = 0.95 + 0.05 * Math.sin(2 * Math.PI * 0.9 * sec);
+    pLung_tr[t] = tsukinamiCarve ? tsukiLungWalk[t] : (0.95 + 0.05 * Math.sin(2 * Math.PI * 0.9 * sec));
     if (ev.kind === "Q") {
       vo_tr[t] = 0.0;
       stop_tr[t] = 1.0;
@@ -1738,7 +1909,7 @@ function buildScore(text, opts = {}) {
         const flap = Math.sin(Math.PI * u);
         const soft = ev.isPhraseStart ? (0.35 + 0.65 * Math.min(1, (sec - ev.a) / 0.022)) : 1.0;
         vo_tr[t] = (clearArtic ? (0.92 - 0.34 * flap) : (0.92 - 0.44 * flap)) * soft;
-        pLung_tr[t] *= (clearArtic ? (0.98 - 0.24 * flap) : (1.00 - 0.38 * flap)) * soft;
+        pLung_tr[t] *= (tsukinamiCarve ? (1.00 - 0.37 * flap) : (clearArtic ? (0.98 - 0.24 * flap) : (1.00 - 0.38 * flap))) * soft;
         voicedBool[t] = true;
         consAmt[pl][t] = Math.min(1.0, flap * (clearArtic ? 1.22 : 1.04));
         consMinA[pl][t] = clearArtic ? ph.minA : 0.060;
@@ -1887,6 +2058,8 @@ function buildScore(text, opts = {}) {
   const chinkSm = smooth1(Array.from(chink_tr), ORGAN_DYN.glottis.chinkSmMs);
   const pLungSm = clearArtic ? smooth1(smooth1(Array.from(pLung_tr), 24), 18) : smooth1(Array.from(pLung_tr), 16);
   const chiselD_tr = new Int32Array(n).fill(10);
+  const chiselGateRaw = new Float64Array(n).fill(tsukinamiCarve ? 0.0 : 1.0);
+  const TSUKI_NOISE_CONS = new Set(["s", "sh", "z", "j", "ts", "ch", "k", "t", "p", "h", "f"]);
   {
     for (let t = 0; t < n; t++) {
       const ei = evIdx[t], ev = ei >= 0 ? events[ei] : null;
@@ -1900,6 +2073,15 @@ function buildScore(text, opts = {}) {
       else if (c === "p" || c === "b") chiselD_tr[t] = 36;                  // 1200 Hz bilabial burst
       else if (c === "f") chiselD_tr[t] = 25;                               // 1750 Hz bilabial breath
       else if (c === "h") chiselD_tr[t] = (v === "i" || pal) ? 13 : (v === "e" ? 19 : (v === "a" ? 30 : 38));
+      if (tsukinamiCarve) {
+        const sec = (t + 0.5) * fpz;
+        if (ev.devoiced || (TSUKI_NOISE_CONS.has(c) && sec <= ev.cEnd + 0.018)) {
+          chiselGateRaw[t] = 1.0;
+        } else if (ev.kind === "Q") {
+          const nxC = events[ei + 1]?.c || "";
+          if (TSUKI_NOISE_CONS.has(nxC)) chiselGateRaw[t] = 1.0;
+        }
+      }
     }
     const filledD = new Int32Array(chiselD_tr);
     for (let t = 0; t < n; t++) {
@@ -1911,6 +2093,7 @@ function buildScore(text, opts = {}) {
     }
     chiselD_tr.set(filledD);
   }
+  const chiselGateSm = tsukinamiCarve ? smooth1(chiselGateRaw, 10) : chiselGateRaw;
   {
     const filled = new Int32Array(fricJ_tr);
     for (let t = 0; t < n; t++) {
@@ -1976,6 +2159,8 @@ function buildScore(text, opts = {}) {
       ? f0Fujisaki(morasForRule, n, fpz, { phrases, question: isQ, reg: hz })
       : f0Rule(morasForRule, n, Object.assign({}, ACCENT_KAWAII, { reg: hz, phrases, question: isQ }));
   }
+  const tsukiVibWave = tsukinamiCarve ? carveTsukinamiVibWave(n, seed + 33, isSinging ? 5.4 : 5.2, 0.93) : null;
+  const tsukiF0Wander = tsukinamiCarve ? tsukiFurafura(n, seed + 47, 0.0, isSinging ? 0.11 : 0.16, Math.round(0.11 / fpz)) : null;
   {
     const rngF0 = makeRng(seed + 7919), microSt = new Array(n).fill(0.0);
     let cf0 = 0.0, mu1 = 0.0, mu2 = 0.0, ctDrift = 0.0, vibPhase = 0.4, vHold = 0.0, lastV = "";
@@ -1990,7 +2175,13 @@ function buildScore(text, opts = {}) {
       const muNew = 0.80 * mu1 - 0.28 * mu2 + 0.31 * g;
       mu2 = mu1; mu1 = muNew;
       let microVib;
-      if (clearArtic) {
+      if (tsukinamiCarve) {
+        const curV = ev?.v || lastV;
+        if (vNow && curV === lastV && (!ev?.c || sec >= ev.cEnd)) vHold += fpz;
+        else { vHold = 0.0; lastV = curV; }
+        const vibBloom = clamp01((vHold - (isSinging ? 0.140 : 0.125)) / (isSinging ? 0.165 : 0.180));
+        microVib = (isSinging ? 0.30 : 0.22) * vibBloom * tsukiVibWave[t] + tsukiF0Wander[t] + (isSinging ? 0.38 : 0.58) * mu1;
+      } else if (clearArtic) {
         const curV = ev?.v || lastV;
         if (vNow && curV === lastV && (!ev?.c || sec >= ev.cEnd)) vHold += fpz;
         else { vHold = 0.0; lastV = curV; }
@@ -2030,8 +2221,13 @@ function buildScore(text, opts = {}) {
         if (voicedBool[t] && curV === lv && (!ev?.c || sec >= ev.cEnd)) vh += fpz;
         else { vh = 0.0; lv = curV; }
         const bloom = clamp01((vh - 0.095) / 0.135);
-        phV += 2.0 * Math.PI * 5.20 * fpz;
-        const s = Math.sin(phV);
+        let s;
+        if (tsukinamiCarve) {
+          s = tsukiVibWave[t];
+        } else {
+          phV += 2.0 * Math.PI * 5.20 * fpz;
+          s = Math.sin(phV);
+        }
         pLungSm[t] *= (1.0 + 0.038 * opts.fluteVib * bloom * s);
         f0_fr[t] *= Math.pow(2.0, (0.15 * opts.fluteVib * bloom * s) / 12.0);
       }
@@ -2040,7 +2236,7 @@ function buildScore(text, opts = {}) {
   return {
     n, fpz, M_cur, epiLen, pirJ: PIR_J + extraEpi, velJ: VEL_J + extraEpi, sinJ: SIN_J + extraEpi, A_tr,
     velSm, voSm, rdSm, chinkSm, pLungSm, fricSm, sibAlvFricSm, sibPalFricSm, broadFricSm, glotFricSm,
-    burstSm, labPopSm, fricJ_tr: Int32Array.from(fricJ_tr), chiselD_tr, stopSm, sighSm,
+    burstSm, labPopSm, fricJ_tr: Int32Array.from(fricJ_tr), chiselD_tr, chiselGateSm, stopSm, sighSm,
     f0_fr: f0_fr instanceof Float64Array ? f0_fr : Float64Array.from(f0_fr),
     voicedBool: Uint8Array.from(voicedBool, (v) => (v ? 1 : 0)),
     events,
@@ -2150,6 +2346,8 @@ const CANONICAL_OPTS = {
   oralGlideMs: null, velumGlideMs: null, softHandoff: false,
   hikkoshiEngine: false, hikkoshiKFan: 10, hikkoshiEps: 0.072, hikkoshiTate: 0.80, hikkoshiRoof: 0.96,
   hikkoshiMode: "naname", hikkoshiAero: true, hikkoshiDepth: 0.935, hikkoshiUSpan: 0.45, hikkoshiGSpan: 0.142, hikkoshiFcGlot: 2420.0,
+  tsukinamiCarve: false, tsukinamiTsubu: 42, tsukinamiAra: 3, tsukinamiKubireN: 6, tsukinamiKubireG: 0.35,
+  tsukinamiDoor: 0.86, tsukinamiGrainGain: 1.0, tsukinamiApDrift: 0.085, tsukinamiAblateGrain: false,
   _score: null,
 };
 function runWaveguideLoop(sc, AFlat, cfg, closureLut, rawOut) {
@@ -2739,7 +2937,7 @@ function resampleLinear(src, N, srOut) {
 function runHikkoshiWaveguideLoop(sc, AFlat, merged, rawOut) {
   const N = rawOut.length, n = sc.n, M_cur = sc.M_cur, extraEpi = sc.epiLen - 4;
   const pirJ = sc.pirJ, velJ = sc.velJ, sinJ = sc.sinJ;
-  const { velSm, voSm, pLungSm, fricJ_tr, chiselD_tr, stopSm, sighSm, f0_fr } = sc;
+  const { velSm, voSm, pLungSm, fricJ_tr, chiselD_tr, chiselGateSm, stopSm, sighSm, f0_fr } = sc;
   let rngA = ((merged.seed | 0) ^ 0x6d2b79f5) >>> 0;
   const wallLoss = merged.wallLoss, cheekLoss = merged.cheekLoss, epiLoss = merged.epiLoss;
   const viscAlpha = merged.viscAlpha, fleshYield = merged.fleshYield, neckRad = merged.neckRad;
@@ -2755,6 +2953,7 @@ function runHikkoshiWaveguideLoop(sc, AFlat, merged, rawOut) {
   const uSpanNow = merged.hikkoshiUSpan ?? 0.45;
   const spanNow = merged.hikkoshiGSpan ?? 0.142;
   const fcGlot = merged.hikkoshiFcGlot ?? 2420.0;
+  const tsukinamiCarve = Boolean(merged.tsukinamiCarve);
   const wgSR = 2 * SR;
   const rawNoise = new Float64Array(N * 2);
   for (let s = 0; s < N * 2; s++) {
@@ -2770,6 +2969,32 @@ function runHikkoshiWaveguideLoop(sc, AFlat, merged, rawOut) {
   let cycleRem = 0.0, curT0 = wgSR / Math.max(70.0, f0_fr[0] || merged.hz), invCurT0 = 1.0 / curT0, jitState = 0.0;
   const aGlotSm = 1.0 - Math.exp((-2.0 * Math.PI * fcGlot) / wgSR);
   let gSm1 = 0.0, gSm2 = 0.0, gSm3 = 0.0;
+  const DUMMY_F64 = new Float64Array(1);
+  const grainObj = tsukinamiCarve
+    ? carveTsukinamiGrain(rawNoise, merged.tsukinamiTsubu ?? 42, merged.tsukinamiAra ?? 3, Boolean(merged.tsukinamiAblateGrain))
+    : null;
+  const grainMass = grainObj ? grainObj.grainMass : DUMMY_F64;
+  const grainAc = grainObj ? grainObj.grainAc : DUMMY_F64;
+  const gLen = grainObj ? grainObj.gLen : 0;
+  const mLen = grainObj ? grainObj.mLen : 0;
+  const grainPipe = new Float64Array(tsukinamiCarve ? 256 : 1);
+  let grainPtr = 0;
+  const kubireRing = new Float64Array(tsukinamiCarve ? 4096 : 1);
+  const kubN = Math.max(2, Math.min(12, (merged.tsukinamiKubireN ?? 6) | 0)), invKubN = 1.0 / kubN;
+  const kubK = new Int32Array(kubN), kubW0 = new Float64Array(kubN), kubW2 = new Float64Array(kubN);
+  for (let q = 1; q < kubN; q++) {
+    const d = curT0 * invKubN * q, k0 = d | 0, fr = d - k0;
+    kubK[q] = k0; kubW0[q] = 0.5 * (1.0 - fr); kubW2[q] = 0.5 * fr;
+  }
+  const kubireGBase = merged.tsukinamiKubireG ?? 0.35;
+  const doorAmt = merged.tsukinamiDoor ?? 0.86;
+  const grainGain = merged.tsukinamiGrainGain ?? 1.0;
+  let kubPtr = 0, kubDc = 0.0, doorLp1 = 0.0, doorLp2 = 0.0, aDoor = Math.exp(-13.5 * invCurT0);
+  const karukuRing = new Float64Array(tsukinamiCarve ? 512 : 1);
+  const karukuHist = new Float64Array(tsukinamiCarve ? 128 : 1);
+  const ara1Ring = new Float64Array(6);
+  const ara2Ring = new Float64Array(6);
+  let karukuSum = 0.0, kRingPtr = 0, kHistPtr = 0, ara1Sum = 0.0, ara2Sum = 0.0, araPtr = 0;
   const SUB_M = 14;
   let subR = new Float64Array(SUB_M), subL = new Float64Array(SUB_M);
   let subRn = new Float64Array(SUB_M), subLn = new Float64Array(SUB_M);
@@ -2821,7 +3046,7 @@ function runHikkoshiWaveguideLoop(sc, AFlat, merged, rawOut) {
   const oralStartJ = velJ + 1;
   let curF0Idx = -1, rowOff = 0, sharpTract = true, minOralBase = 1.0, dMinOral = 0.0, frameTv = 0.0;
   let f0Base = 0, df0 = 0, voBase = 0, dvo = 0, pLungBase = 0, dpLung = 0, velBase = 0, dvel = 0;
-  let stopBase = 0, dstop = 0, sighBase = 0, dsigh = 0, fJ = 27, cDel = 10;
+  let stopBase = 0, dstop = 0, sighBase = 0, dsigh = 0, cGateBase = 1.0, dcGate = 0.0, fJ = 27, cDel = 10;
   let aRBase = 0, daR = 0, lipGainBase = 0, dlipGain = 0;
   for (let i = 0; i < N; i++) {
     const fPos = i * frameStepInv;
@@ -2871,6 +3096,8 @@ function runHikkoshiWaveguideLoop(sc, AFlat, merged, rawOut) {
       velBase = velSm[f0Idx]; dvel = velSm[f1Idx] - velBase;
       stopBase = stopSm[f0Idx]; dstop = stopSm[f1Idx] - stopBase;
       sighBase = sighSm[f0Idx]; dsigh = sighSm[f1Idx] - sighBase;
+      cGateBase = chiselGateSm ? chiselGateSm[f0Idx] : 1.0;
+      dcGate = chiselGateSm ? (chiselGateSm[f1Idx] - cGateBase) : 0.0;
       fJ = fricJ_tr[f0Idx];
       cDel = chiselD_tr ? chiselD_tr[f0Idx] : 10;
     }
@@ -2911,6 +3138,7 @@ function runHikkoshiWaveguideLoop(sc, AFlat, merged, rawOut) {
     const stopW = clamp01(stopBase + dstop * frac);
     const sgRaw = sighBase + dsigh * frac;
     const sg = sgRaw > 0.0 ? sgRaw : 0.0;
+    const cGate = tsukinamiCarve ? clamp01(cGateBase + dcGate * frac) : 1.0;
     const velA = velBase + dvel * frac;
     const velPos = velA > 0.0 ? velA : 0.0;
     const velGate = velPos < 0.12 ? (velPos / 0.12) : 1.0;
@@ -2947,6 +3175,23 @@ function runHikkoshiWaveguideLoop(sc, AFlat, merged, rawOut) {
       nSm = 0.975 * nSm + 0.025 * (wn * wn);
       bLp1 = 0.84 * bLp1 + 0.16 * wn;
       bLp2 = 0.84 * bLp2 + 0.16 * bLp1;
+      let xKaruku = wn, xClean = bLp2;
+      if (tsukinamiCarve) {
+        karukuSum += wn - karukuRing[kRingPtr];
+        karukuRing[kRingPtr] = wn;
+        kRingPtr = (kRingPtr + 1) & 511;
+        xKaruku = wn - karukuSum * 0.001953125;
+        karukuHist[kHistPtr] = xKaruku;
+        ara1Sum += xKaruku - ara1Ring[araPtr];
+        ara1Ring[araPtr] = xKaruku;
+        const m1 = ara1Sum * 0.16666666666666666;
+        ara2Sum += m1 - ara2Ring[araPtr];
+        ara2Ring[araPtr] = m1;
+        const xTilt = ara2Sum * 0.16666666666666666;
+        araPtr = araPtr === 5 ? 0 : araPtr + 1;
+        const consSharp = clamp01(cGate * (0.45 + 0.85 * consDeg));
+        xClean = xKaruku - (1.0 - consSharp) * (xKaruku - xTilt);
+      }
       const CoEff = Co * (1.0 - 0.45 * jawClose);
       const Po = Qo / CoEff;
       const pEff = useAero ? Math.max(0.0, phEnv - 0.92 * Po) : (phEnv * v);
@@ -2967,6 +3212,14 @@ function runHikkoshiWaveguideLoop(sc, AFlat, merged, rawOut) {
         const f0Eff = Math.max(70.0, f0I * (1.0 + 0.12 * w2 + 0.0012 * jitState + acousticPull));
         curT0 = Math.max(80.0, Math.min(1800.0, wgSR / f0Eff));
         invCurT0 = 1.0 / curT0;
+        if (tsukinamiCarve) {
+          aDoor = Math.exp(-13.5 * invCurT0);
+          const stepT = curT0 * invKubN;
+          for (let q = 1; q < kubN; q++) {
+            const d = stepT * q, k0 = d | 0, fr = d - k0;
+            kubK[q] = k0; kubW0[q] = 0.5 * (1.0 - fr); kubW2[q] = 0.5 * fr;
+          }
+        }
         cycleRem += curT0;
       }
       let u = 1.0 - cycleRem * invCurT0;
@@ -3028,9 +3281,20 @@ function runHikkoshiWaveguideLoop(sc, AFlat, merged, rawOut) {
       }
       pipePtr = (pipePtr + 1) & 4095;
       totalEmerged += emerged;
+      let emergedUse = emerged;
+      if (tsukinamiCarve) {
+        if (emerged > 0.0) {
+          for (let m = 0; m < mLen; m++) {
+            grainPipe[(grainPtr + (m << 2)) & 255] += emerged * grainMass[m];
+          }
+        }
+        emergedUse = grainPipe[grainPtr];
+        grainPipe[grainPtr] = 0.0;
+        grainPtr = (grainPtr + 1) & 255;
+      }
       let aeroTurbDrive = 0.0;
       if (useAero) {
-        Qo += emerged + openFlow;
+        Qo += emergedUse + openFlow;
         const PoNow = Qo / CoEff;
         const sqrtP = Math.sqrt(PoNow + 1e-6);
         const anClamped = velGate > 0.15 ? velGate * 0.45 : (velGate * 0.42 * acArea);
@@ -3044,7 +3308,23 @@ function runHikkoshiWaveguideLoop(sc, AFlat, merged, rawOut) {
         burstLp = 0.72 * burstLp + 0.28 * (dUc > 0.0 ? dUc : 0.0);
         const jetVel = Uc / (acArea + 0.022);
         const Re = Uc / Math.sqrt(acArea + 0.004);
-        if (acArea < 0.32) {
+        if (tsukinamiCarve) {
+          if (cGate > 0.001 && (acArea < 0.32 || burstLp > 0.002)) {
+            const p1 = karukuHist[(kHistPtr - cDel) & 127];
+            const p2 = karukuHist[(kHistPtr - (cDel << 1)) & 127];
+            const carved = (xKaruku - p1) - 0.42 * (p1 - p2);
+            chiselMa1 = 0.48 * carved + 0.52 * chiselMa1;
+            chiselMa2 = 0.46 * chiselMa1 + 0.54 * chiselMa2;
+            if (acArea < 0.32) {
+              const reGate = 1.0 / (1.0 + Math.exp(-(Re - 0.82) * 3.2));
+              const rawTurb = 0.00078 * jetVel * jetVel * reGate;
+              const turbAmp = rawTurb / (1.0 + rawTurb / 0.50);
+              aeroTurbDrive = cGate * (turbAmp * chiselMa2 + Math.min(0.28, burstLp * 1.35) * chiselMa1);
+            } else {
+              aeroTurbDrive = cGate * Math.min(0.26, burstLp * 1.45) * chiselMa1;
+            }
+          }
+        } else if (acArea < 0.32) {
           const reGate = 1.0 / (1.0 + Math.exp(-(Re - 0.82) * 3.2));
           const prevIdx = step >= cDel ? step - cDel : 0;
           const carved = wn - rawNoise[prevIdx];
@@ -3060,13 +3340,47 @@ function runHikkoshiWaveguideLoop(sc, AFlat, merged, rawOut) {
           aeroTurbDrive = Math.min(0.26, burstLp * 1.45) * chiselMa1;
         }
       }
-      gSm1 += aGlotSm * (emerged - gSm1);
+      if (tsukinamiCarve) kHistPtr = (kHistPtr + 1) & 127;
+      gSm1 += aGlotSm * (emergedUse - gSm1);
       gSm2 += aGlotSm * (gSm1 - gSm2);
       gSm3 += aGlotSm * (gSm2 - gSm3);
-      const uGlot = gSm3;
+      let uGlot = gSm3;
+      if (tsukinamiCarve) {
+        doorLp1 = (1.0 - aDoor) * emergedUse + aDoor * doorLp1;
+        doorLp2 = (1.0 - aDoor) * doorLp1 + aDoor * doorLp2;
+        const uLo = doorLp1 * 1.08, uUp = doorLp2 * 1.56, dLip = uUp - uLo;
+        const neck = 0.5 * (uUp + uLo - Math.sqrt(dLip * dLip + 1e-5));
+        const knee = 0.062 * emEnv + 0.008;
+        const uDoor = neck > 0.0 ? (neck * (neck / (neck + knee))) : 0.0;
+        const uLip = (1.0 - doorAmt) * gSm3 + doorAmt * uDoor;
+        let gEdge = 0.0;
+        const uOpen = u * 1.55;
+        if (uOpen < 1.0 && gLen > 1) {
+          const gPos = uOpen * (gLen - 1), gi = gPos | 0;
+          gEdge = grainAc[gi] + (grainAc[gi + 1 < gLen ? gi + 1 : gi] - grainAc[gi]) * (gPos - gi);
+        }
+        const uWithGrain = uLip + (0.21 * grainGain) * emEnv * v * tempRelax * (1.0 - 0.78 * sg) * gEdge;
+        const acIn = uWithGrain - kubDc;
+        kubDc += 0.0035 * acIn;
+        let acKub = acIn;
+        const gKub = kubireGBase * v * tempRelax * (1.0 - 0.88 * sg) * (1.0 - 0.60 * consDeg);
+        if (gKub > 1e-4) {
+          let accK = 0.0;
+          for (let q = 1; q < kubN; q++) {
+            const i0 = (kubPtr - kubK[q]) & 4095, i1 = (i0 - 1) & 4095, i2 = (i0 - 2) & 4095;
+            accK += kubW0[q] * kubireRing[i0] + 0.5 * kubireRing[i1] + kubW2[q] * kubireRing[i2];
+          }
+          acKub = acIn - gKub * accK;
+          if (acKub > 3.5) acKub = 3.5; else if (acKub < -3.5) acKub = -3.5;
+        }
+        kubireRing[kubPtr] = acKub;
+        kubPtr = (kubPtr + 1) & 4095;
+        uGlot = kubDc + acKub * (1.0 - 0.36 * gKub);
+      }
       const whisperScale = Number.isFinite(epsBase) ? (0.4 + Math.min(3.2, epsNow * 4.5)) : 1.0;
       const epsBreath = Number.isFinite(epsBase) ? Math.min(0.65, epsNow * 0.75) : 0.0;
-      const whisper = bLp2 * ((0.016 + 0.070 * sg) * whisperScale + epsBreath) * (uGlot + 0.16 * phEnv * (sg + epsBreath) + (useAero ? openFlow * 0.22 * sg : 0.0));
+      const breathCarrier = tsukinamiCarve ? (0.72 * xClean + 0.28 * bLp2) : bLp2;
+      const whisper = breathCarrier * ((0.016 + 0.070 * sg) * whisperScale + epsBreath) * (uGlot + 0.16 * phEnv * (sg + epsBreath) + (useAero ? openFlow * 0.22 * sg : 0.0));
       let pLoad = L[0] * 0.07;
       if (pLoad > 0.45) pLoad = 0.45; else if (pLoad < -0.45) pLoad = -0.45;
       let srcFlow = (uGlot + whisper) * (1.0 - 0.07 * pLoad);
@@ -3205,15 +3519,17 @@ function runHikkoshiWaveguideLoop(sc, AFlat, merged, rawOut) {
     }
     rawOut[i] = sampleOut;
   }
-  let pipeLeft = 0.0;
+  let pipeLeft = 0.0, grainLeft = 0.0;
   for (let p = 0; p < PIPE_N; p++) pipeLeft += glotPipe[p];
-  const totalAccounted = useAero ? (totalRadiatedDC + pipeLeft + openPool + Qo) : (totalEmerged + pipeLeft);
+  if (tsukinamiCarve) for (let g = 0; g < grainPipe.length; g++) grainLeft += grainPipe[g];
+  const totalAccounted = useAero ? (totalRadiatedDC + pipeLeft + grainLeft + openPool + Qo) : (totalEmerged + pipeLeft);
   const conservationErr = Math.abs(totalIn - totalAccounted);
   const hikkoshiStats = {
     totalIn,
     totalOut: totalAccounted,
     totalRadiatedDC,
     pipeLeft,
+    grainPipeLeft: grainLeft,
     openPoolLeft: openPool,
     oralReservoirEnd: Qo,
     conservationErr,
@@ -3221,8 +3537,56 @@ function runHikkoshiWaveguideLoop(sc, AFlat, merged, rawOut) {
     maxColSumErr,
     tateMoved: tateMovedTotal,
     nanameMoved: nanameMovedTotal,
+    tsukinamiCarve,
   };
   return { rngAfter: rngA, hikkoshiStats };
+}
+function runTsukinamiDriftingAllpass(rawOut, seedVal, driftAmt = 0.085) {
+  const N = rawOut.length;
+  if (N === 0) return;
+  const nSec = 20, lo = 240.0, hi = 5600.0, bw = 240.0, H = 32;
+  const nb = (N >> 5) + 2;
+  const r = Math.exp((-Math.PI * bw) / SR), a2 = r * r;
+  const rng = makeRng((seedVal | 0) + 8101);
+  const smBlocks = Math.max(1, Math.round((0.075 * SR) / H));
+  const a1Rows = new Array(nSec);
+  for (let s = 0; s < nSec; s++) {
+    const a1Row = new Float64Array(nb);
+    const uFreq = (s + 0.18 + 0.64 * rng.random()) / nSec;
+    const fc = lo * Math.pow(hi / lo, uFreq);
+    if (driftAmt > 0.0) {
+      const wRaw = new Float64Array(nb);
+      for (let b = 0; b < nb; b++) wRaw[b] = rng.uniform(-1.0, 1.0);
+      const wSm = tsukiArakezuri(wRaw, smBlocks, 2);
+      let pk = 0.0;
+      for (let b = 0; b < nb; b++) { const av = Math.abs(wSm[b]); if (av > pk) pk = av; }
+      const sc = driftAmt / (pk || 1.0);
+      for (let b = 0; b < nb; b++) a1Row[b] = -2.0 * r * Math.cos((2.0 * Math.PI * fc * (1.0 + sc * wSm[b])) / SR);
+    } else {
+      a1Row.fill(-2.0 * r * Math.cos((2.0 * Math.PI * fc) / SR));
+    }
+    a1Rows[s] = a1Row;
+  }
+  for (let grp = 0; grp < 5; grp++) {
+    const r0 = a1Rows[grp * 4], r1 = a1Rows[grp * 4 + 1], r2 = a1Rows[grp * 4 + 2], r3 = a1Rows[grp * 4 + 3];
+    let x10 = 0.0, x20 = 0.0, y10 = 0.0, y20 = 0.0;
+    let x11 = 0.0, x21 = 0.0, y11 = 0.0, y21 = 0.0;
+    let x12 = 0.0, x22 = 0.0, y12 = 0.0, y22 = 0.0;
+    let x13 = 0.0, x23 = 0.0, y13 = 0.0, y23 = 0.0;
+    for (let i = 0; i < N; i++) {
+      const b = i >> 5;
+      const v0 = rawOut[i];
+      const o0 = a2 * (v0 - y20) + r0[b] * (x10 - y10) + x20;
+      x20 = x10; x10 = v0; y20 = y10; y10 = o0;
+      const o1 = a2 * (o0 - y21) + r1[b] * (x11 - y11) + x21;
+      x21 = x11; x11 = o0; y21 = y11; y11 = o1;
+      const o2 = a2 * (o1 - y22) + r2[b] * (x12 - y12) + x22;
+      x22 = x12; x12 = o1; y22 = y12; y12 = o2;
+      const o3 = a2 * (o2 - y23) + r3[b] * (x13 - y13) + x23;
+      x23 = x13; x13 = o2; y23 = y13; y13 = o3;
+      rawOut[i] = o3;
+    }
+  }
 }
 function synthKuda(text, opts = {}) {
   const merged = Object.assign({}, CANONICAL_OPTS, resolveKudaPreset(opts.preset), opts);
@@ -3252,7 +3616,34 @@ function synthKuda(text, opts = {}) {
     rngAfter = runWaveguideLoop(sc, AFlat, cfg, getClosureLut(merged.bernS * merged.closureSharpness), rawOut);
   }
   const stats = new Float64Array(2);
-  if (merged.clearArtic) {
+  if (merged.tsukinamiCarve) {
+    let dcX = 0.0, dcY = 0.0;
+    for (let i = 0; i < N; i++) {
+      const x = rawOut[i], y = x - dcX + 0.996 * dcY;
+      dcX = x; dcY = y; rawOut[i] = y;
+    }
+    if ((merged.tsukinamiApDrift ?? 0.0) >= 0.0) {
+      runTsukinamiDriftingAllpass(rawOut, merged.seed, merged.tsukinamiApDrift ?? 0.085);
+    }
+    if (merged.agcDepth > 0.0) {
+      const rmsArr = computeSlidingRms(rawOut, Math.trunc(0.052 * SR));
+      const vRmsList = [];
+      for (let t = 0; t < n; t++) {
+        if (sc.voicedBool[t] && sc.sighSm[t] < 0.2) vRmsList.push(rmsArr[Math.min(N - 1, Math.trunc((t + 0.5) * sc.fpz * SR))]);
+      }
+      vRmsList.sort((a, b) => a - b);
+      const refRms = vRmsList.length ? vRmsList[Math.floor(vRmsList.length * 0.60)] : 0.1;
+      applyAgcGain(rawOut, rmsArr, sc.voSm, sc.fricSm, sc.sighSm, n, 1.0 / (sc.fpz * SR), refRms, merged.agcDepth, stats);
+    } else {
+      let pk = 0.0, sq = 0.0;
+      for (let i = 0; i < N; i++) {
+        const y = rawOut[i], a = Math.abs(y);
+        if (a > pk) pk = a;
+        sq += y * y;
+      }
+      stats[0] = pk; stats[1] = sq;
+    }
+  } else if (merged.clearArtic) {
     let dcX = 0.0, dcY = 0.0, pk = 0.0, sq = 0.0;
     for (let i = 0; i < N; i++) {
       const x = rawOut[i], y = x - dcX + 0.996 * dcY;
@@ -3308,7 +3699,7 @@ function synthKudaStream(text, opts = {}) {
 function warmKuda() {
   if (warmKuda._done) return;
   warmKuda._done = true;
-  for (const wp of ["Carbon", "Neon", "Hikkoshi"]) {
+  for (const wp of ["Carbon", "Neon", "Hikkoshi", "Tsukinami"]) {
     const baseSc = buildScore("しゃん", Object.assign({}, CANONICAL_OPTS, KUDA_PRESETS[wp]));
     const len = Math.min(baseSc.n, 16), step = Math.max(1, Math.floor(baseSc.n / len));
     const idxAt = (k) => Math.min(baseSc.n - 1, k * step);
@@ -3323,6 +3714,7 @@ function warmKuda() {
       broadFricSm: pick(Float64Array, baseSc.broadFricSm), glotFricSm: pick(Float64Array, baseSc.glotFricSm),
       burstSm: pick(Float64Array, baseSc.burstSm), labPopSm: pick(Float64Array, baseSc.labPopSm),
       fricJ_tr: pick(Int32Array, baseSc.fricJ_tr), chiselD_tr: pick(Int32Array, baseSc.chiselD_tr),
+      chiselGateSm: pick(Float64Array, baseSc.chiselGateSm),
       stopSm: pick(Float64Array, baseSc.stopSm), sighSm: pick(Float64Array, baseSc.sighSm),
       f0_fr: pick(Float64Array, baseSc.f0_fr), voicedBool: pick(Uint8Array, baseSc.voicedBool), events: baseSc.events,
     };
@@ -3347,9 +3739,9 @@ const rateVal = document.getElementById("rateVal");
 const sampleBtns = Array.from(document.querySelectorAll(".sample-btn"));
 const presetBtns = Array.from(document.querySelectorAll(".preset-btn"));
 
-const BREATH_PRESET_PCT = { Carbon: 18, Neon: 30, Astra: 28, Hikkoshi: 22 };
+const BREATH_PRESET_PCT = { Carbon: 18, Neon: 30, Astra: 28, Hikkoshi: 22, Tsukinami: 20 };
 
-let curPreset = "Carbon";
+let curPreset = "Tsukinami";
 let curSeed = 2024;
 let audioCtx = null;
 let analyser = null;
@@ -3380,6 +3772,14 @@ function getBreathOpts(pct) {
     return { rd_base: p.rd_base, rd_tail: p.rd_tail, asp: p.asp, aspMid: p.aspMid };
   }
   const t = Math.max(0, Math.min(1, pct / 100));
+  if (p.tsukinamiCarve) {
+    const eps = t <= 0.20
+      ? (0.015 + (0.064 - 0.015) * (t / 0.20))
+      : (0.064 + (0.480 - 0.064) * Math.pow((t - 0.20) / 0.80, 1.35));
+    const tate = Math.max(0.26, Math.min(0.90, 0.89 - 0.52 * t));
+    const kubireG = Math.max(0.08, Math.min(0.43, 0.42 - 0.33 * t));
+    return { hikkoshiEps: eps, hikkoshiTate: tate, tsukinamiKubireG: kubireG };
+  }
   if (p.hikkoshiEngine) {
     // Hikkoshi temperature dial ε: 0% -> crisp buzzer/bell (eps=0.015), 22% -> 0.072, 100% -> futon whisper (eps=0.52)
     const eps = t <= 0.22

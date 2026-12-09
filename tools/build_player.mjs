@@ -9,9 +9,9 @@ const ROOT = path.resolve(HERE, "..");
 const OUT_DIR = process.argv[2] ? path.resolve(process.argv[2]) : ROOT;
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-const VERSION = "v0.2.8-exp";
-const PLAYER_REV = "v0.2.8-exp-4voices";
-const VERSION_NOTE = "試験比較版：Carbon / Neon / Astra（長グライド）/ Hikkoshi（三神合体・転置アテンション＆口腔リザーバ）";
+const VERSION = "v0.2.9-tsuki";
+const PLAYER_REV = "v0.2.9-hikkoshi-tsukinami";
+const VERSION_NOTE = "Hikkoshi×Tsukinami 合体試験版：QKV転置アテンション＆口腔リザーバ × 1粒声色DNA「芋判」・6歯くびれ・草薙2唇扉・無発振器ビブラート";
 const PAGES_BASE = "https://poidowl.github.io/tokiko";
 const REPO_URL = "https://github.com/poidowl/tokiko";
 
@@ -401,15 +401,16 @@ const playerHtml = `<!DOCTYPE html>
   .scope-box { border: 3px solid #453449; border-radius: 15px; box-shadow: 0 2px #8b6c64; }
   .scope-hud { color: #e2d6ea; }
   .presets { border-radius: 9px; background: #fff8e4; }
-  .preset-btn { padding: 4px 8px; }
+  .preset-btn { padding: 4px 6.5px; font-size: 10.5px; white-space: nowrap; }
   .preset-btn.active { color: #30263c; box-shadow: inset 0 0 0 1px #453449; }
   [data-preset="Carbon"].active { background: #8ce4ff; }
   [data-preset="Neon"].active { background: #ffa9bf; }
   [data-preset="Astra"].active { background: #cab6f5; }
   [data-preset="Hikkoshi"].active { background: #8addbd; }
+  [data-preset="Tsukinami"].active { background: #ffe082; }
   .knobs { border-radius: 12px; }
   :focus-visible { outline: 3px solid #614898; outline-offset: 1px; }
-  @media (max-width: 380px) { .brand .tag { display:none; } }
+  @media (max-width: 380px) { .brand .tag { display:none; } .preset-btn { padding: 4px 4.5px; font-size: 10px; } }
   @media (max-height: 390px) { body { overflow-y:auto; } .card { min-height:390px; } }
   @media (prefers-reduced-motion: reduce) { .autoplay-pill, .card:has(.play-btn.playing) .face::after { animation:none; } }
   .host-row { display:flex; align-items:center; gap:7px; flex:none; color:var(--text); font-size:11px; }
@@ -470,11 +471,12 @@ const playerHtml = `<!DOCTYPE html>
   </div>
 
   <div class="controls-bar">
-    <div class="presets" role="group" aria-label="声プリセット（試験聴き比べ）">
-      <button class="preset-btn active" type="button" data-preset="Carbon" title="メインの声（透明声道・粘膜波ループ）">Carbon</button>
+    <div class="presets" role="group" aria-label="声プリセット（Hikkoshi×Tsukinami合体聴き比べ）">
+      <button class="preset-btn" type="button" data-preset="Carbon" title="メインの声（透明声道・粘膜波ループ）">Carbon</button>
       <button class="preset-btn" type="button" data-preset="Neon" title="初代 kawaii 系">Neon</button>
       <button class="preset-btn" type="button" data-preset="Astra" title="試験版：長グライド調音・ソフトC→Vハンドオフ">Astra</button>
       <button class="preset-btn" type="button" data-preset="Hikkoshi" title="試験版：hikkoshiTTS 三神合体（QKV転置アテンション質量保存引越＋二層口腔リザーバ）">Hikkoshi</button>
+      <button class="preset-btn active" type="button" data-preset="Tsukinami" title="合体試験版：Hikkoshi×Tsukinami（質量保存1粒声色DNA「芋判」＋草薙2唇粘膜扉＋6歯くびれ＋無発振器ビブラート）">Tsukinami</button>
     </div>
     <div class="tools-right">
       <button id="seedBtn" class="mini-btn" type="button" title="乱数シード切替">🎲 seed 2024</button>
@@ -483,12 +485,12 @@ const playerHtml = `<!DOCTYPE html>
 
   <div class="knobs">
     <label class="knob">
-      <div class="knob-head"><span>高さ</span><strong id="hzVal">296Hz</strong></div>
-      <input id="slHz" type="range" min="140" max="440" step="2" value="296">
+      <div class="knob-head"><span>高さ</span><strong id="hzVal">312Hz</strong></div>
+      <input id="slHz" type="range" min="140" max="440" step="2" value="312">
     </label>
     <label class="knob">
-      <div class="knob-head"><span>息もれ</span><strong id="breathVal">18%</strong></div>
-      <input id="slBreath" type="range" min="0" max="100" step="1" value="18" aria-label="息もれ（0%張り声〜100%ウィスパー）">
+      <div class="knob-head"><span>息もれ</span><strong id="breathVal">20%</strong></div>
+      <input id="slBreath" type="range" min="0" max="100" step="1" value="20" aria-label="息もれ（0%張り声〜100%ウィスパー）">
     </label>
     <label class="knob">
       <div class="knob-head"><span>話速</span><strong id="rateVal">1.00x</strong></div>
@@ -531,9 +533,9 @@ const rateVal = document.getElementById("rateVal");
 const sampleBtns = Array.from(document.querySelectorAll(".sample-btn"));
 const presetBtns = Array.from(document.querySelectorAll(".preset-btn"));
 
-const BREATH_PRESET_PCT = { Carbon: 18, Neon: 30, Astra: 28, Hikkoshi: 22 };
+const BREATH_PRESET_PCT = { Carbon: 18, Neon: 30, Astra: 28, Hikkoshi: 22, Tsukinami: 20 };
 
-let curPreset = "Carbon";
+let curPreset = "Tsukinami";
 let curSeed = 2024;
 let audioCtx = null;
 let analyser = null;
@@ -564,6 +566,14 @@ function getBreathOpts(pct) {
     return { rd_base: p.rd_base, rd_tail: p.rd_tail, asp: p.asp, aspMid: p.aspMid };
   }
   const t = Math.max(0, Math.min(1, pct / 100));
+  if (p.tsukinamiCarve) {
+    const eps = t <= 0.20
+      ? (0.015 + (0.064 - 0.015) * (t / 0.20))
+      : (0.064 + (0.480 - 0.064) * Math.pow((t - 0.20) / 0.80, 1.35));
+    const tate = Math.max(0.26, Math.min(0.90, 0.89 - 0.52 * t));
+    const kubireG = Math.max(0.08, Math.min(0.43, 0.42 - 0.33 * t));
+    return { hikkoshiEps: eps, hikkoshiTate: tate, tsukinamiKubireG: kubireG };
+  }
   if (p.hikkoshiEngine) {
     // Hikkoshi temperature dial ε: 0% -> crisp buzzer/bell (eps=0.015), 22% -> 0.072, 100% -> futon whisper (eps=0.52)
     const eps = t <= 0.22

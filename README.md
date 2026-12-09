@@ -8,18 +8,19 @@ Node.js / ブラウザの両方でそのまま動作し、発声器官の全ソ�
 
 - **ライブデモ（X 正方形プレイヤーカード）**：[https://poidowl.github.io/tokiko/](https://poidowl.github.io/tokiko/) （再生成: `node tools/build_player.mjs`）
 
-## 声プリセット（試験聴き比べエディション）
+## 声プリセット（Hikkoshi × Tsukinami 合体試験エディション）
 
-このブランチ（`Carbon` 試験比較版）では、デモ（`player.html` / `index.html`）と CLI で **`Carbon` / `Neon` / `Astra` / `Hikkoshi`** の 4 系統を同じ文・同じシードで聴き比べられます（`Carbon` と `Neon` の出力波形は現行メインとビット一致のまま不変）。
+このブランチ（`hikkoshi-tsukinami` 合体試験版）では、デモ（`player.html` / `index.html`）と CLI で **`Carbon` / `Neon` / `Astra` / `Hikkoshi` / `Tsukinami`** の 5 系統を同じ文・同じシードで聴き比べられます（`Carbon` / `Neon` / `Astra` / `Hikkoshi` の出力波形は `main` と SHA-256 ビット一致のまま不変）。
 
 | 名前 | 内容 |
 | --- | --- |
-| `Carbon` | メインの声（API / CLI の既定）。旧名 `clear` と同一パラメータ（ビット一致） |
+| `Carbon` | メインの声（CLI の既定）。旧名 `clear` と同一パラメータ（ビット一致） |
 | `Neon` | 旧名 `kawaii` と同一パラメータ（ビット一致） |
 | `Astra` | **試験枠**：長グライド口腔・軟口蓋調音（`oralGlideMs: 55` / `velumGlideMs: 95`）＋ ソフト C→V 声門ハンドオフ |
 | `Hikkoshi` | **試験枠（`hikkoshiTTS` 三神合体移植）**：`Carbon` の 4 分岐解剖学声道・藤崎 F0 の上に、① 縦横斜め（Yoko-Tate-Naname）質量保存引越、② QKV 列正規化転置アテンション（温度 `ε` ダイヤル）＋ 二層口腔リザーバ `Qo`（声門下管 `SUB_M=14` 結合）、③ 単一ホワイトノイズ流の時間領域差分ノミ（`wn[t] - wn[t - D]`）による自然破裂・レイノルズ乱流を統合（質量保存台帳誤差 `< 1e-13`） |
+| `Tsukinami` | **試験枠（`hikkoshiTTS` × `tsukinami`「月並み・草薙」合体）**：`Hikkoshi` の QKV 転置アテンション・口腔リザーバ質量保存則の内部に、単一ホワイトノイズ流先頭から `arakezuri`＋`kiridashi` で彫り出す **質量保存 1 粒声色 DNA「芋判」（`tsubu=42`）**、**草薙 2 唇ベルヌーイ粘膜扉**、**$N=6$ 歯くびれ倍音彫刻（句末 `sigh` 巻き戻し）**、**子音 10 行中 6 行無雑音（有声破裂音も `Qo` 背圧のみ）・`/r/` 25 ms 弾き `-4 dB`・2 段 `karuku` 引き算ノミ**、**`Math.sin` ゼロの `furafura` 揺らぎ＆持続母音ビブラート**、**20 段 `arakezuri` 漂流オールパス分散**を完全統合（質量保存台帳誤差 `< 1e-13`） |
 
-`synthKuda(text, { preset })` と `--preset` は旧名 `clear`・`sakura`・`kawaii`・`amae`・`genki` も受け付けます（`KUDA_PRESET_LEGACY`）。`Hikkoshi` ではプレイヤーの「息もれ」スライダ（または CLI の `--eps` / `--tate`）が転置アテンション温度 `ε` に直結します。
+`synthKuda(text, { preset })` と `--preset` は旧名 `clear`・`sakura`・`kawaii`・`amae`・`genki`（および `tsukinami` / `tsukihikko`）も受け付けます（`KUDA_PRESET_LEGACY`）。`Hikkoshi` / `Tsukinami` ではプレイヤーの「息もれ」スライダ（または CLI の `--eps` / `--tate`）が転置アテンション温度 `ε` に直結します。
 
 ## Carbon（メインの声）
 
@@ -59,9 +60,10 @@ node kuda.mjs -o out.wav "わたし、にほんご、ちょっとしゃべれま
 node kuda.mjs --preset Neon -o neon.wav "しじゅほ'ーしょー、げ'っと/す'っぞ！"
 node kuda.mjs --preset Astra -o astra.wav "おはよう、きょうは、いいてんきだね"
 node kuda.mjs --preset Hikkoshi --eps 0.072 --tate 0.80 -o hikkoshi.wav "わたし、にほんご、ちょっとしゃべれます"
+node kuda.mjs --preset Tsukinami -o tsukinami.wav "わたし、にほんご、ちょっとしゃべれます"
 ```
 
-既定プリセットは `Carbon` です。`--preset` は `Carbon` / `Neon` / `Astra` / `Hikkoshi` のほか、旧名 `clear` / `kawaii` / `amae` / `genki` を受け付けます。`--seed N`（既定 2024、同じ seed なら同じ波形）も使えます。知らないオプションはテキストとして読まずにエラー終了します。
+既定プリセットは `Carbon` です。`--preset` は `Carbon` / `Neon` / `Astra` / `Hikkoshi` / `Tsukinami` のほか、旧名 `clear` / `kawaii` / `amae` / `genki` を受け付けます。`--seed N`（既定 2024、同じ seed なら同じ波形）も使えます。知らないオプションはテキストとして読まずにエラー終了します。
 
 ### ESM（Node.js / ブラウザ共通）
 
@@ -69,9 +71,9 @@ node kuda.mjs --preset Hikkoshi --eps 0.072 --tate 0.80 -o hikkoshi.wav "わた�
 import { synthKuda, KUDA_PRESETS } from "./kuda.mjs";
 
 const { wav, samples, sr, hikkoshiStats } = synthKuda("だいじょうぶ、きっと、うまく、いくよ", {
-  preset: "Hikkoshi", // "Carbon" | "Neon" | "Astra" | "Hikkoshi"（旧名 "clear" | "kawaii" | "amae" | "genki" も可）
-  srOut: 24000,       // 24000 | 44100
-  seed: 2024,         // 同一テキスト＋同一シードでビット単位に再現
+  preset: "Tsukinami", // "Carbon" | "Neon" | "Astra" | "Hikkoshi" | "Tsukinami"
+  srOut: 24000,        // 24000 | 44100
+  seed: 2024,          // 同一テキスト＋同一シードでビット単位に再現
 });
 ```
 
