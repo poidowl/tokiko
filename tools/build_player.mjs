@@ -9,9 +9,9 @@ const ROOT = path.resolve(HERE, "..");
 const OUT_DIR = process.argv[2] ? path.resolve(process.argv[2]) : ROOT;
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-const VERSION = "v0.2.7";
-const PLAYER_REV = "v0.2.7-carbon-neon";
-const VERSION_NOTE = "音は不変、協調調音の統合とコード整理";
+const VERSION = "v0.2.8-exp";
+const PLAYER_REV = "v0.2.8-exp-4voices";
+const VERSION_NOTE = "試験比較版：Carbon / Neon / Astra（長グライド）/ Hikkoshi（三神合体・転置アテンション＆口腔リザーバ）";
 const PAGES_BASE = "https://poidowl.github.io/tokiko";
 const REPO_URL = "https://github.com/poidowl/tokiko";
 
@@ -401,9 +401,12 @@ const playerHtml = `<!DOCTYPE html>
   .scope-box { border: 3px solid #453449; border-radius: 15px; box-shadow: 0 2px #8b6c64; }
   .scope-hud { color: #e2d6ea; }
   .presets { border-radius: 9px; background: #fff8e4; }
+  .preset-btn { padding: 4px 8px; }
   .preset-btn.active { color: #30263c; box-shadow: inset 0 0 0 1px #453449; }
   [data-preset="Carbon"].active { background: #8ce4ff; }
   [data-preset="Neon"].active { background: #ffa9bf; }
+  [data-preset="Astra"].active { background: #cab6f5; }
+  [data-preset="Hikkoshi"].active { background: #8addbd; }
   .knobs { border-radius: 12px; }
   :focus-visible { outline: 3px solid #614898; outline-offset: 1px; }
   @media (max-width: 380px) { .brand .tag { display:none; } }
@@ -467,10 +470,11 @@ const playerHtml = `<!DOCTYPE html>
   </div>
 
   <div class="controls-bar">
-    <div class="presets" role="group" aria-label="声プリセット">
-      <button class="preset-btn active" type="button" data-preset="Carbon">Carbon</button>
-      <button class="preset-btn" type="button" data-preset="Neon">Neon</button>
-      <button class="preset-btn" type="button" data-preset="Astra" disabled aria-disabled="true" title="Astra は予約名です。独立した声パラメータは未定（TBD）で、今は選べません。" aria-label="Astra、近日公開">Astra · 予定</button>
+    <div class="presets" role="group" aria-label="声プリセット（試験聴き比べ）">
+      <button class="preset-btn active" type="button" data-preset="Carbon" title="メインの声（透明声道・粘膜波ループ）">Carbon</button>
+      <button class="preset-btn" type="button" data-preset="Neon" title="初代 kawaii 系">Neon</button>
+      <button class="preset-btn" type="button" data-preset="Astra" title="試験版：長グライド調音・ソフトC→Vハンドオフ">Astra</button>
+      <button class="preset-btn" type="button" data-preset="Hikkoshi" title="試験版：hikkoshiTTS 三神合体（QKV転置アテンション質量保存引越＋二層口腔リザーバ）">Hikkoshi</button>
     </div>
     <div class="tools-right">
       <button id="seedBtn" class="mini-btn" type="button" title="乱数シード切替">🎲 seed 2024</button>
@@ -527,7 +531,7 @@ const rateVal = document.getElementById("rateVal");
 const sampleBtns = Array.from(document.querySelectorAll(".sample-btn"));
 const presetBtns = Array.from(document.querySelectorAll(".preset-btn"));
 
-const BREATH_PRESET_PCT = { Carbon: 18, Neon: 30 };
+const BREATH_PRESET_PCT = { Carbon: 18, Neon: 30, Astra: 28, Hikkoshi: 22 };
 
 let curPreset = "Carbon";
 let curSeed = 2024;
@@ -560,6 +564,14 @@ function getBreathOpts(pct) {
     return { rd_base: p.rd_base, rd_tail: p.rd_tail, asp: p.asp, aspMid: p.aspMid };
   }
   const t = Math.max(0, Math.min(1, pct / 100));
+  if (p.hikkoshiEngine) {
+    // Hikkoshi temperature dial ε: 0% -> crisp buzzer/bell (eps=0.015), 22% -> 0.072, 100% -> futon whisper (eps=0.52)
+    const eps = t <= 0.22
+      ? (0.015 + (0.072 - 0.015) * (t / 0.22))
+      : (0.072 + (0.520 - 0.072) * Math.pow((t - 0.22) / 0.78, 1.35));
+    const tate = Math.max(0.25, Math.min(0.90, 0.88 - 0.52 * t));
+    return { hikkoshiEps: eps, hikkoshiTate: tate };
+  }
   if (t <= 0.30) {
     const u = t / 0.30;
     return {
@@ -644,7 +656,8 @@ function synthesizeIfNeeded() {
     trimStartSec: a / sr,
     trimDurSec: trimmed.length / sr,
   };
-  elSynthStat.textContent = "WAV  0 B → " + resSize(res) + " ｜ 合成 " + synthMs + " ms";
+  const hikBadge = res.hikkoshiStats ? (" ｜ 質量保存誤差 " + res.hikkoshiStats.ledgerRelErr.toExponential(1)) : "";
+  elSynthStat.textContent = "WAV  0 B → " + resSize(res) + " ｜ 合成 " + synthMs + " ms" + hikBadge;
   return cached;
 }
 
