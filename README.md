@@ -8,18 +8,19 @@ Node.js / ブラウザの両方でそのまま動作し、発声器官の全ソ�
 
 - **ライブデモ（X 正方形プレイヤーカード）**：[https://poidowl.github.io/tokiko/](https://poidowl.github.io/tokiko/) （再生成: `node tools/build_player.mjs`）
 
-## 声プリセット（試験聴き比べエディション）
+## 声プリセット（Astra × Hikkoshi 間の子ブランチ）
 
-このブランチ（`Carbon` 試験比較版）では、デモ（`player.html` / `index.html`）と CLI で **`Carbon` / `Neon` / `Astra` / `Hikkoshi`** の 4 系統を同じ文・同じシードで聴き比べられます（`Carbon` と `Neon` の出力波形は現行メインとビット一致のまま不変）。
+この独立試験ブランチ（`astra-hikkoshi`、`main` 非マージ）では、`Astra` と `Hikkoshi` の間の子 **`Hybrid`（プレイヤー表記 `A×H`）** を含む 5 系統を聴き比べられます（`Carbon` / `Neon` / `Astra` / `Hikkoshi` の波形はそのまま維持）。
 
 | 名前 | 内容 |
 | --- | --- |
 | `Carbon` | メインの声（API / CLI の既定）。旧名 `clear` と同一パラメータ（ビット一致） |
 | `Neon` | 旧名 `kawaii` と同一パラメータ（ビット一致） |
-| `Astra` | **試験枠**：長グライド口腔・軟口蓋調音（`oralGlideMs: 55` / `velumGlideMs: 95`）＋ ソフト C→V 声門ハンドオフ |
-| `Hikkoshi` | **試験枠（`hikkoshiTTS` 三神合体移植）**：`Carbon` の 4 分岐解剖学声道・藤崎 F0 の上に、① 縦横斜め（Yoko-Tate-Naname）質量保存引越、② QKV 列正規化転置アテンション（温度 `ε` ダイヤル）＋ 二層口腔リザーバ `Qo`（声門下管 `SUB_M=14` 結合）、③ 単一ホワイトノイズ流の時間領域差分ノミ（`wn[t] - wn[t - D]`）による自然破裂・レイノルズ乱流を統合（質量保存台帳誤差 `< 1e-13`） |
+| `Astra` | **親 1**：長グライド口腔・軟口蓋調音（`oralGlideMs: 55` / `velumGlideMs: 95`）＋ ソフト C→V 声門ハンドオフ |
+| `Hikkoshi` | **親 2（`hikkoshiTTS` 三神合体）**：`Carbon` 声道 × 縦横斜め質量保存引越 × QKV 列正規化転置アテンション ＋ 二層口腔リザーバ `Qo` |
+| `Hybrid` (`A×H`) | **間の子（`Astra` × `Hikkoshi`）**：`Astra` の長グライド声道・軟口蓋（55 ms / 95 ms）＋ 80 ms ソフト C→V ハンドオフを、`Hikkoshi` の転置アテンション温度 `ε`・声門ヘッド比率 `depth`・声門平滑カットオフへ直接結合し、二層口腔リザーバ `Qo` と時間領域差分ノミで駆動（質量保存台帳誤差 `< 1e-13`） |
 
-`synthKuda(text, { preset })` と `--preset` は旧名 `clear`・`sakura`・`kawaii`・`amae`・`genki` も受け付けます（`KUDA_PRESET_LEGACY`）。`Hikkoshi` ではプレイヤーの「息もれ」スライダ（または CLI の `--eps` / `--tate`）が転置アテンション温度 `ε` に直結します。
+`synthKuda(text, { preset })` と `--preset` は旧名 `clear`・`sakura`・`kawaii`・`amae`・`genki` および別名 `hybrid`・`astra-hikkoshi` も受け付けます。`Hikkoshi` / `Hybrid` ではプレイヤーの「息もれ」スライダ（または CLI の `--eps` / `--tate`）が転置アテンション温度 `ε` に直結します。
 
 ## Carbon（メインの声）
 

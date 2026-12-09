@@ -9,9 +9,9 @@ const ROOT = path.resolve(HERE, "..");
 const OUT_DIR = process.argv[2] ? path.resolve(process.argv[2]) : ROOT;
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-const VERSION = "v0.2.8-exp";
-const PLAYER_REV = "v0.2.8-exp-4voices";
-const VERSION_NOTE = "試験比較版：Carbon / Neon / Astra（長グライド）/ Hikkoshi（三神合体・転置アテンション＆口腔リザーバ）";
+const VERSION = "v0.2.9-hybrid";
+const PLAYER_REV = "v0.2.9-astra-hikkoshi";
+const VERSION_NOTE = "Astra×Hikkoshi 間の子試験版：長グライド声道＆ソフトハンドオフ × 転置アテンション＆口腔リザーバ";
 const PAGES_BASE = "https://poidowl.github.io/tokiko";
 const REPO_URL = "https://github.com/poidowl/tokiko";
 
@@ -401,12 +401,13 @@ const playerHtml = `<!DOCTYPE html>
   .scope-box { border: 3px solid #453449; border-radius: 15px; box-shadow: 0 2px #8b6c64; }
   .scope-hud { color: #e2d6ea; }
   .presets { border-radius: 9px; background: #fff8e4; }
-  .preset-btn { padding: 4px 8px; }
+  .preset-btn { padding: 4px 6.5px; font-size: 10.5px; }
   .preset-btn.active { color: #30263c; box-shadow: inset 0 0 0 1px #453449; }
   [data-preset="Carbon"].active { background: #8ce4ff; }
   [data-preset="Neon"].active { background: #ffa9bf; }
   [data-preset="Astra"].active { background: #cab6f5; }
   [data-preset="Hikkoshi"].active { background: #8addbd; }
+  [data-preset="Hybrid"].active { background: linear-gradient(135deg, #cab6f5, #8addbd); }
   .knobs { border-radius: 12px; }
   :focus-visible { outline: 3px solid #614898; outline-offset: 1px; }
   @media (max-width: 380px) { .brand .tag { display:none; } }
@@ -471,10 +472,11 @@ const playerHtml = `<!DOCTYPE html>
 
   <div class="controls-bar">
     <div class="presets" role="group" aria-label="声プリセット（試験聴き比べ）">
-      <button class="preset-btn active" type="button" data-preset="Carbon" title="メインの声（透明声道・粘膜波ループ）">Carbon</button>
+      <button class="preset-btn" type="button" data-preset="Carbon" title="メインの声（透明声道・粘膜波ループ）">Carbon</button>
       <button class="preset-btn" type="button" data-preset="Neon" title="初代 kawaii 系">Neon</button>
-      <button class="preset-btn" type="button" data-preset="Astra" title="試験版：長グライド調音・ソフトC→Vハンドオフ">Astra</button>
-      <button class="preset-btn" type="button" data-preset="Hikkoshi" title="試験版：hikkoshiTTS 三神合体（QKV転置アテンション質量保存引越＋二層口腔リザーバ）">Hikkoshi</button>
+      <button class="preset-btn" type="button" data-preset="Astra" title="親1：長グライド調音・ソフトC→Vハンドオフ">Astra</button>
+      <button class="preset-btn" type="button" data-preset="Hikkoshi" title="親2：hikkoshiTTS 三神合体（QKV転置アテンション＋口腔リザーバ）">Hikkoshi</button>
+      <button class="preset-btn active" type="button" data-preset="Hybrid" title="間の子：Astra長グライド声道＆ソフトハンドオフ × Hikkoshi転置アテンション＆口腔リザーバ">A×H</button>
     </div>
     <div class="tools-right">
       <button id="seedBtn" class="mini-btn" type="button" title="乱数シード切替">🎲 seed 2024</button>
@@ -483,12 +485,12 @@ const playerHtml = `<!DOCTYPE html>
 
   <div class="knobs">
     <label class="knob">
-      <div class="knob-head"><span>高さ</span><strong id="hzVal">296Hz</strong></div>
-      <input id="slHz" type="range" min="140" max="440" step="2" value="296">
+      <div class="knob-head"><span>高さ</span><strong id="hzVal">290Hz</strong></div>
+      <input id="slHz" type="range" min="140" max="440" step="2" value="290">
     </label>
     <label class="knob">
-      <div class="knob-head"><span>息もれ</span><strong id="breathVal">18%</strong></div>
-      <input id="slBreath" type="range" min="0" max="100" step="1" value="18" aria-label="息もれ（0%張り声〜100%ウィスパー）">
+      <div class="knob-head"><span>息もれ</span><strong id="breathVal">25%</strong></div>
+      <input id="slBreath" type="range" min="0" max="100" step="1" value="25" aria-label="息もれ（0%張り声〜100%ウィスパー）">
     </label>
     <label class="knob">
       <div class="knob-head"><span>話速</span><strong id="rateVal">1.00x</strong></div>
@@ -531,9 +533,9 @@ const rateVal = document.getElementById("rateVal");
 const sampleBtns = Array.from(document.querySelectorAll(".sample-btn"));
 const presetBtns = Array.from(document.querySelectorAll(".preset-btn"));
 
-const BREATH_PRESET_PCT = { Carbon: 18, Neon: 30, Astra: 28, Hikkoshi: 22 };
+const BREATH_PRESET_PCT = { Carbon: 18, Neon: 30, Astra: 28, Hikkoshi: 22, Hybrid: 25 };
 
-let curPreset = "Carbon";
+let curPreset = "Hybrid";
 let curSeed = 2024;
 let audioCtx = null;
 let analyser = null;

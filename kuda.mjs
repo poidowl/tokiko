@@ -287,11 +287,39 @@ const hikkoshi = {
   hikkoshiGSpan: 0.142,
   hikkoshiFcGlot: 2420.0,
 };
+// Astra × Hikkoshi Hybrid ("間の子"):
+//   Astra's long gliding oral/velum tract (55ms / 95ms) + soft C->V glottal handoff (80ms)
+//   driven by Hikkoshi's QKV transposed-attention mass transport + two-head oral reservoir + time-domain chisel!
+const hybrid = {
+  ...astra,
+  hz: 290.0,
+  smile: 0.62,
+  epiLen: 5, epiArea: 0.30, epiFlare: 0.20, pharOpen: 1.38, mpLen: 5, sinOnNasal: true,
+  wallLoss: 0.9994, cheekLoss: 0.9992, epiLoss: 0.9995, orificeVisc: 0.008,
+  fleshYield: 0.095, neckRad: 0.075, thoraxRad: 0.032,
+  chestBody: 0.68,
+  oralGlideMs: 55, velumGlideMs: 95,
+  clearArtic: true, homorganicLab: true,
+  voiceAttackMs: 80, softHandoff: true,
+  accentLung: 0.14, agcDepth: 0.06,
+  viscAlpha: 0.88, roomScale: 0.12,
+  hikkoshiEngine: true,
+  hikkoshiKFan: 10,
+  hikkoshiEps: 0.088,
+  hikkoshiTate: 0.76,
+  hikkoshiRoof: 0.98,
+  hikkoshiMode: "naname",
+  hikkoshiAero: true,
+  hikkoshiDepth: 0.930,
+  hikkoshiUSpan: 0.44,
+  hikkoshiGSpan: 0.148,
+  hikkoshiFcGlot: 2240.0,
+};
 const amae = { hz: 286.0, smile: 0.48, rd_base: 1.54, rd_tail: 2.28, scoop: 1.68, asp: 0.050, aspMid: 0.195, rate: 1.08 };
 const genki = { hz: 306.0, smile: 0.60, rd_base: 1.38, rd_tail: 2.06, scoop: 1.35, asp: 0.044, aspMid: 0.182, rate: 0.95 };
 
-export const KUDA_PRESETS = { Carbon: carbon, Neon: neon, Astra: astra, Hikkoshi: hikkoshi };
-export const KUDA_PRESET_LEGACY = { clear: carbon, sakura: carbon, kawaii: neon, astra, hikkoshi, amae, genki };
+export const KUDA_PRESETS = { Carbon: carbon, Neon: neon, Astra: astra, Hikkoshi: hikkoshi, Hybrid: hybrid };
+export const KUDA_PRESET_LEGACY = { clear: carbon, sakura: carbon, kawaii: neon, astra, hikkoshi, hybrid, "astra-hikkoshi": hybrid, amae, genki };
 
 function resolveKudaPreset(name) {
   if (typeof name === "string" && name !== "") {
@@ -2537,6 +2565,12 @@ function runHikkoshiWaveguideLoop(sc, AFlat, merged, rawOut) {
   const jFleshPh = 8 + extraEpi, jFleshOr = 20 + extraEpi, jWallPh = 5 + extraEpi;
   const oralStartJ = velJ + 1;
 
+  const voiceAttackMs = merged.voiceAttackMs || 0.0;
+  const softHandoff = Boolean(merged.softHandoff);
+  let attackPhase = (softHandoff && voiceAttackMs > 0.0) ? 0.0 : 1.0;
+  const attackRise = (softHandoff && voiceAttackMs > 0.0) ? (1.0 / (voiceAttackMs * 0.001 * wgSR)) : 1.0;
+  const aGlotSoft = 1.0 - Math.exp((-2.0 * Math.PI * Math.min(1350.0, fcGlot * 0.56)) / wgSR);
+
   let curF0Idx = -1, rowOff = 0, sharpTract = true, minOralBase = 1.0, dMinOral = 0.0, frameTv = 0.0;
   let f0Base = 0, df0 = 0, voBase = 0, dvo = 0, pLungBase = 0, dpLung = 0, velBase = 0, dvel = 0;
   let stopBase = 0, dstop = 0, sighBase = 0, dsigh = 0, fJ = 27, cDel = 10;
@@ -2655,12 +2689,21 @@ function runHikkoshiWaveguideLoop(sc, AFlat, merged, rawOut) {
     const injJ = (fJ > pirJ && fJ < M_cur - 1) ? fJ : (M_cur - 3);
     const fwdFrac = cDel <= 12 ? 0.94 : 0.74;
 
-    const epsNow = Number.isFinite(epsBase) ? epsBase * (1.0 + 2.2 * sg) : Infinity;
+    let attEnv = 1.0;
+    if (softHandoff && voiceAttackMs > 0.0) {
+      attackPhase += (v > 0.28 && stopW < 0.42) ? (2.0 * attackRise) : (-2.0 * attackRise);
+      if (attackPhase > 1.0) attackPhase = 1.0; else if (attackPhase < 0.0) attackPhase = 0.0;
+      attEnv = attackPhase * attackPhase * (3.0 - 2.0 * attackPhase);
+    }
+    const handoffSoft = 1.0 - attEnv;
+    const onsetScale = softHandoff ? (0.42 + 0.58 * attEnv) : 1.0;
+    const epsNow = Number.isFinite(epsBase) ? epsBase * (1.0 + 2.2 * sg + 1.85 * handoffSoft) : Infinity;
     const tempRelax = Number.isFinite(epsNow) ? (1.0 / (1.0 + 0.75 * epsNow)) : 1.0;
-    const depth = Math.max(0.0, baseDepth * tempRelax - 0.36 * sg) * Math.sqrt(v);
+    const depth = Math.max(0.0, baseDepth * tempRelax - 0.36 * sg) * Math.sqrt(v) * onsetScale;
     const hStrNow = Number.isFinite(epsNow)
       ? Math.min(0.92, hStrength / (1.0 + 1.5 * epsNow) + 0.22 / (1.0 + 40.0 * epsNow))
       : hStrength;
+    const aGlotEff = softHandoff ? (aGlotSoft + (aGlotSm - aGlotSoft) * attEnv) : aGlotSm;
 
     const gGold = i * 0.618033988749895;
     const gBase = gGold - Math.floor(gGold);
@@ -2810,9 +2853,9 @@ function runHikkoshiWaveguideLoop(sc, AFlat, merged, rawOut) {
         }
       }
 
-      gSm1 += aGlotSm * (emerged - gSm1);
-      gSm2 += aGlotSm * (gSm1 - gSm2);
-      gSm3 += aGlotSm * (gSm2 - gSm3);
+      gSm1 += aGlotEff * (emerged - gSm1);
+      gSm2 += aGlotEff * (gSm1 - gSm2);
+      gSm3 += aGlotEff * (gSm2 - gSm3);
       const uGlot = gSm3;
 
       const whisperScale = Number.isFinite(epsBase) ? (0.4 + Math.min(3.2, epsNow * 4.5)) : 1.0;
@@ -3133,8 +3176,8 @@ if (typeof process !== "undefined" && process.versions?.node && process.argv?.[1
       else if (a === "--tate") hikkoshiTate = Number(needVal(i++, a));
       else if (a === "--hikkoshi-mode") hikkoshiMode = needVal(i++, a);
       else if (a === "-h" || a === "--help") {
-        console.log("Usage: node kuda.mjs [--preset Carbon|Neon|Astra|Hikkoshi] [-o out.wav] [--sr 24000] [--seed 2024] [--f0 Hz] [--eps N] [--tate N] <text>");
-        console.log("  Default: Carbon (main voice). Experimental comparison presets: Astra, Hikkoshi. Legacy: clear, kawaii, amae, genki.");
+        console.log("Usage: node kuda.mjs [--preset Carbon|Neon|Astra|Hikkoshi|Hybrid] [-o out.wav] [--sr 24000] [--seed 2024] [--f0 Hz] [--eps N] [--tate N] <text>");
+        console.log("  Default: Carbon (main voice). Experimental presets: Astra, Hikkoshi, Hybrid (Astra×Hikkoshi). Legacy: clear, kawaii, amae, genki.");
         process.exit(0);
       } else if (a.startsWith("-")) { console.error(`Unknown option: ${a}`); process.exit(1); }
       else texts.push(a);
